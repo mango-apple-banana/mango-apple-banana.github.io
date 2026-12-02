@@ -204,7 +204,11 @@ aside h2{margin:0;font-size:16px}
   overflow-wrap:anywhere;
   color:#ffbe55;
 }
-#friendId{width:100%}
+#friendId{width:100%;min-width:0;padding-left:32px}
+.friend-id-field{position:relative;width:100%}
+.friend-id-prefix{position:absolute;left:11px;top:50%;transform:translateY(-50%);
+  font-weight:700;color:#ffbe55;pointer-events:none}
+.friend-id-hint{font-size:12px;color:#aaa;margin:6px 0;line-height:1.4}
 #school{height:calc(100dvh - 90px)}
 dialog{
   width:min(470px,94vw);
@@ -466,8 +470,13 @@ label input,label select{width:100%}
 
     <button id="copyId" disabled>Copy my ID</button>
 
-    <input id="friendId" placeholder="Friend's username"
-      aria-label="Friend's username" maxlength="21">
+    <div class="friend-id-field">
+      <span class="friend-id-prefix" aria-hidden="true">@</span>
+      <input id="friendId" placeholder="username" aria-label="Friend's Mango ID"
+        aria-describedby="friendIdHint" maxlength="21" autocomplete="off"
+        autocapitalize="none" spellcheck="false">
+    </div>
+    <p id="friendIdHint" class="friend-id-hint">Enter their ID. The @ is automatic.</p>
 
     <button id="startFriend" disabled>Start chat</button>
     <div id="friendList" class="list"></div>
@@ -1904,13 +1913,27 @@ $("copyId").onclick = async () => {
   }
 };
 
+// The visible @ prefix is decorative; the lookup uses only the username.
+const normalizeFriendId = value => value.trim().replace(/^@+\s*/, "").toLowerCase();
+$("friendId").addEventListener("input", () => {
+  const field = $("friendId");
+  const stripped = field.value.replace(/^\s*@+\s*/, "");
+  if (stripped !== field.value) field.value = stripped;
+});
+$("friendId").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.isComposing && !$("startFriend").disabled) {
+    event.preventDefault();
+    $("startFriend").click();
+  }
+});
+
 $("startFriend").onclick = async () => {
   if (!me || !myName || opening || deleting) return;
 
-  const name = normalize($("friendId").value);
+  const name = normalizeFriendId($("friendId").value);
 
   if (!validName(name)) {
-    $("friendStatus").textContent = "Enter a valid Mango username.";
+    $("friendStatus").textContent = "Enter a valid Mango ID (3–20 letters, numbers or underscores). The @ is optional.";
     return;
   }
 
