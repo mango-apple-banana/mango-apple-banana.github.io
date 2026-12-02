@@ -67,6 +67,22 @@ header{
   font-weight:750;
 }
 header button[aria-pressed=true]{background:#505050}
+#mangoNotifyButton{position:relative;white-space:nowrap}
+#mangoNotifyBadge{display:inline-block;min-width:20px;padding:2px 5px;
+  margin-left:5px;border-radius:99px;background:#d63848;color:#fff;
+  font-size:12px;font-weight:700;text-align:center}
+#mangoNotifyDialog h2{margin:0 0 12px}
+#mangoNotifyList{display:grid;gap:8px;margin:14px 0;max-height:46vh;overflow:auto}
+.mango-notice{width:100%;text-align:left;border:1px solid #444;
+  background:#303030;display:grid;gap:5px;overflow-wrap:anywhere}
+.mango-notice.unread{border-left:4px solid #ffbe55;background:#3a3328}
+.mango-notice-title{font-weight:700;color:#ffbe55}
+.mango-notice-meta{font-size:12px;color:#bcbcbc}
+#mangoNotifyStatus{font-size:13px;color:#bbb}
+#mangoNotifyToast{position:fixed;right:16px;bottom:16px;z-index:100;
+  max-width:min(340px,calc(100vw - 32px));padding:14px;
+  border:1px solid #846231;border-radius:14px;background:#30271b;
+  color:#ffdfae;box-shadow:0 8px 26px #0008;text-align:left}
 .primary{
   background:#ffbe55;
   color:#171717;
@@ -263,8 +279,26 @@ label input,label select{width:100%}
   <button id="friendsTab" aria-pressed="false">💬 Friends</button>
   <button id="schoolTab" aria-pressed="false">🏫 School</button>
   <button id="suggestTab">💡 Suggest</button>
+  <button id="mangoNotifyButton" aria-label="Notifications" aria-haspopup="dialog">
+    🔔 Alerts <span id="mangoNotifyBadge" hidden>0</span>
+  </button>
   <button id="accountButton" class="primary" disabled>Connecting…</button>
 </header>
+
+<dialog id="mangoNotifyDialog" aria-labelledby="mangoNotifyHeading">
+  <button id="mangoNotifyClose" class="close" aria-label="Close notifications">✕</button>
+  <h2 id="mangoNotifyHeading">🔔 Notifications</h2>
+  <p id="mangoNotifyStatus" role="status">Sign in to receive notifications.</p>
+  <div class="actions">
+    <button id="mangoNotifyRead" disabled>Mark all as read</button>
+    <button id="mangoNotifyClear" disabled>Clear all</button>
+  </div>
+  <div id="mangoNotifyList"></div>
+  <button id="mangoNotifyDesktop" hidden>Enable desktop alerts</button>
+  <p class="small">Friend and school chat alerts are saved in this browser.
+    Desktop alerts only work while Mango is open and your browser allows them.</p>
+</dialog>
+<button id="mangoNotifyToast" hidden aria-live="polite"></button>
 
 <section id="home">
   <h1>🥭 Welcome to Mango</h1>
@@ -578,6 +612,286 @@ let stopSchool = null;
 
 let suggestSending = false;
 
+// Notifications use the existing, authorized message collections.
+let noticeState = null;
+let noticeUid = null;
+let noticeToastTimer = null;
+const noticeWatches = new Map();
+let noticeErrors = new Set();
+const noticeKey = uid => "mango-notifications-v1-" + uid;
+const noticeChannel = (kind, id) => kind + ":" + id;
+
+function persistNotices() {
+  if (!noticeUid || !noticeState) return;
+  try { localStorage.setItem(noticeKey(noticeUid), JSON.stringify(noticeState)); }
+  catch {}
+}
+
+function friendLabel(other) {
+  try {
+    const name = localStorage.getItem("mango-friend-name-" + other);
+    if (name && validName(name)) return "@" + name;
+  } catch {}
+  return "Friend " + other.slice(0, 6);
+}
+
+function noticeIsVisible(kind, id) {
+  if (document.visibilityState !== "visible" || !document.hasFocus()) return false;
+  return kind === "friend"
+    ? room === id && !$("friends").hidden
+    : schoolRoom === id && !$("school").hidden;
+}
+
+function renderNotices() {
+  const entries = noticeState?.entries || [];
+  const unread = entries.filter(n => !n.read).length;
+  $("mangoNotifyBadge").hidden = !unread;
+  $("mangoNotifyBadge").textContent = unread > 99 ? "99+" : String(unread);
+  $("mangoNotifyButton").setAttribute("aria-label", "Notifications, " + unread + " unread");
+  $("mangoNotifyStatus").textContent = !noticeUid
+    ? "Sign in to receive notifications."
+    : noticeErrors.size
+      ? "Some chat alerts could not connect. Check your connection and Firestore rules."
+      : unread ? unread + " unread notification" + (unread === 1 ? "" : "s")
+      : "You're all caught up!";
+  $("mangoNotifyRead").disabled = !unread;
+  $("mangoNotifyClear").disabled = !entries.length;
+  const desktop = $("mangoNotifyDesktop");
+  desktop.hidden = !noticeUid || !("Notification" in window) || !window.isSecureContext;
+  desktop.textContent = noticeState?.desktop ? "Disable desktop alerts" : "Enable desktop alerts";
+  const list = $("mangoNotifyList");
+  list.replaceChildren();
+  if (!entries.length) {
+    const p = document.createElement("p");
+    p.className = "small";
+    p.textContent = noticeUid ? "New messages will appear here." : "No notifications.";
+    list.append(p);
+  }
+  for (const n of entries) {
+    const button = document.createElement("button");
+    button.className = "mango-notice" + (n.read ? "" : " unread");
+    const title = document.createElement("span");
+    title.className = "mango-notice-title";
+    title.textContent = (n.kind === "friend" ? "💬 " : "🏫 ") + n.label;
+    const body = document.createElement("span");
+    body.textContent = n.text;
+    const time = document.createElement("span");
+    time.className = "mango-notice-meta";
+    time.textContent = (n.read ? "" : "● Unread · ") + new Date(n.at).toLocaleString();
+    button.append(title, body, time);
+    button.onclick = () => openNotice(n);
+    list.append(button);
+  }
+}
+
+function markNoticeChannel(kind, id) {
+  if (!noticeState || !id) return;
+  let changed = false;
+  for (const n of noticeState.entries) {
+    if (n.kind === kind && n.room === id && !n.read) {
+      n.read = true;
+      changed = true;
+    }
+  }
+  if (changed) { persistNotices(); renderNotices(); }
+}
+
+function markVisibleNotices() {
+  if (noticeIsVisible("friend", room)) markNoticeChannel("friend", room);
+  if (noticeIsVisible("school", schoolRoom)) markNoticeChannel("school", schoolRoom);
+}
+
+function openNotice(n) {
+  if (!me || me.uid !== noticeUid || deleting) return;
+  $("mangoNotifyDialog").close();
+  if (n.kind === "friend") {
+    const target = friendRooms.find(r => r.id === n.room);
+    if (!target) {
+      $("mangoNotifyDialog").showModal();
+      $("mangoNotifyStatus").textContent = "That conversation is no longer available.";
+      return;
+    }
+    const other = target.members.find(uid => uid !== me.uid);
+    if (!other) return;
+    showTab("friends");
+    openRoom(n.room, other, friendLabel(other));
+  } else {
+    showTab("school");
+  }
+  markNoticeChannel(n.kind, n.room);
+}
+
+function showNoticeAlert(n) {
+  if (document.visibilityState === "visible") {
+    const toast = $("mangoNotifyToast");
+    toast.textContent = "🔔 New " + (n.kind === "friend" ? "friend" : "school") + " message · View";
+    toast.hidden = false;
+    clearTimeout(noticeToastTimer);
+    noticeToastTimer = setTimeout(() => { toast.hidden = true; }, 5000);
+  }
+  if (noticeState?.desktop && document.visibilityState !== "visible" &&
+      "Notification" in window && Notification.permission === "granted") {
+    try {
+      // Avoid revealing message contents or school names on a lock screen.
+      const alert = new Notification("Mango 🥭", {
+        body: "You have a new message.", tag: "mango-message"
+      });
+      const uid = noticeUid;
+      alert.onclick = () => {
+        if (noticeUid !== uid) return;
+        window.focus();
+        openNotice(n);
+        alert.close();
+      };
+    } catch {}
+  }
+}
+
+function stopNoticeWatch(key) {
+  const watch = noticeWatches.get(key);
+  if (watch) { noticeWatches.delete(key); watch.stop?.(); }
+  noticeErrors.delete(key);
+}
+
+function resetNotices(uid) {
+  for (const key of [...noticeWatches.keys()]) stopNoticeWatch(key);
+  noticeErrors = new Set();
+  clearTimeout(noticeToastTimer);
+  $("mangoNotifyToast").hidden = true;
+  noticeUid = uid;
+  noticeState = uid ? { since: Date.now(), entries: [], cursors: {}, desktop: false } : null;
+  if (uid) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(noticeKey(uid)) || "null");
+      if (saved && Number.isFinite(saved.since) && Array.isArray(saved.entries) &&
+          saved.cursors && typeof saved.cursors === "object") noticeState = saved;
+    } catch {}
+    persistNotices();
+  }
+  renderNotices();
+}
+
+function watchNoticeRoom(kind, id, label, other = null) {
+  if (!noticeUid || me?.uid !== noticeUid || deleting) return;
+  const key = noticeChannel(kind, id);
+  if (noticeWatches.has(key)) return;
+  const uid = noticeUid;
+  const watch = {};
+  noticeWatches.set(key, watch);
+  const path = kind === "friend" ? "friendRooms" : "schoolRooms";
+  watch.stop = F.onSnapshot(
+    F.query(F.collection(db, path, id, "messages"),
+      F.orderBy("createdAt", "desc"), F.limit(100)),
+    { includeMetadataChanges: true },
+    snapshot => {
+      if (noticeUid !== uid || me?.uid !== uid || deleting ||
+          noticeWatches.get(key) !== watch || snapshot.metadata.fromCache) return;
+      noticeErrors.delete(key);
+      const cursor = noticeState.cursors[key] || { at: noticeState.since, ids: [] };
+      const oldAt = cursor.at;
+      const oldIds = new Set(cursor.ids);
+      let latestAt = oldAt;
+      let latestIds = new Set(oldIds);
+      let newestAlert = null;
+      for (const doc of snapshot.docs.slice().reverse()) {
+        const m = doc.data();
+        const at = m.createdAt?.toMillis?.();
+        if (!Number.isFinite(at) || doc.metadata.hasPendingWrites) continue;
+        if (at > latestAt) { latestAt = at; latestIds = new Set(); }
+        if (at === latestAt) latestIds.add(doc.id);
+        if (at < oldAt || (at === oldAt && oldIds.has(doc.id))) continue;
+        if (m.sender === uid || noticeIsVisible(kind, id)) continue;
+        const n = {
+          id: key + ":" + doc.id, kind, room: id, at, read: false,
+          label: kind === "friend" ? friendLabel(other) : label,
+          text: (kind === "school" && m.username ? "@" + m.username + ": " : "") +
+            String(m.text || "New message").slice(0, 180)
+        };
+        if (!noticeState.entries.some(entry => entry.id === n.id)) {
+          noticeState.entries.push(n);
+          newestAlert = n;
+        }
+      }
+      noticeState.cursors[key] = { at: latestAt, ids: [...latestIds] };
+      noticeState.entries.sort((a,b) => b.at - a.at);
+      noticeState.entries = noticeState.entries.slice(0, 200);
+      persistNotices();
+      renderNotices();
+      if (newestAlert) showNoticeAlert(newestAlert);
+    },
+    () => {
+      if (noticeUid !== uid || noticeWatches.get(key) !== watch) return;
+      stopNoticeWatch(key);
+      noticeErrors.add(key);
+      renderNotices();
+    }
+  );
+}
+
+function syncFriendNotices() {
+  if (!noticeUid || me?.uid !== noticeUid || deleting) return;
+  const keys = new Set(friendRooms.map(r => noticeChannel("friend", r.id)));
+  for (const key of [...noticeWatches.keys()]) {
+    if (key.startsWith("friend:") && !keys.has(key)) stopNoticeWatch(key);
+  }
+  for (const r of friendRooms) {
+    const other = r.members.find(uid => uid !== noticeUid);
+    if (other) watchNoticeRoom("friend", r.id, friendLabel(other), other);
+  }
+}
+
+function syncSchoolNotices(school) {
+  const id = school && school !== "Not currently in school"
+    ? encodeURIComponent(school) : null;
+  for (const key of [...noticeWatches.keys()]) {
+    if (key.startsWith("school:") && key !== noticeChannel("school", id)) stopNoticeWatch(key);
+  }
+  if (id) watchNoticeRoom("school", id, school);
+}
+
+$("mangoNotifyButton").onclick = () => {
+  renderNotices();
+  $("mangoNotifyDialog").showModal();
+};
+$("mangoNotifyClose").onclick = () => $("mangoNotifyDialog").close();
+$("mangoNotifyToast").onclick = () => {
+  $("mangoNotifyToast").hidden = true;
+  $("mangoNotifyButton").click();
+};
+$("mangoNotifyRead").onclick = () => {
+  if (!noticeState) return;
+  for (const n of noticeState.entries) n.read = true;
+  persistNotices(); renderNotices();
+};
+$("mangoNotifyClear").onclick = () => {
+  if (!noticeState) return;
+  noticeState.entries = [];
+  persistNotices(); renderNotices();
+};
+$("mangoNotifyDesktop").onclick = async () => {
+  if (!noticeState || !("Notification" in window)) return;
+  const uid = noticeUid;
+  if (noticeState.desktop) {
+    noticeState.desktop = false;
+  } else {
+    try {
+      const result = await Notification.requestPermission();
+      if (uid !== noticeUid || !noticeState) return;
+      if (result !== "granted") {
+        $("mangoNotifyStatus").textContent = "Desktop alerts are blocked. You can change this in browser site settings.";
+        return;
+      }
+      noticeState.desktop = true;
+    } catch {
+      $("mangoNotifyStatus").textContent = "Desktop alerts are not supported here.";
+      return;
+    }
+  }
+  persistNotices(); renderNotices();
+};
+document.addEventListener("visibilitychange", markVisibleNotices);
+window.addEventListener("focus", markVisibleNotices);
+
 const normalize = s => s.trim().replace(/^@/, "").toLowerCase();
 const validName = s => /^[a-z0-9_]{3,20}$/.test(s);
 const fail = (id, e) => {
@@ -806,6 +1120,8 @@ function showTab(value) {
   }
 
   if (value === "ai") startAI();
+
+  markVisibleNotices();
 
   if (value === "school") {
     openSchool();
@@ -1282,6 +1598,7 @@ async function loadProfile() {
       "Choose a unique Mango ID below to finish your account.";
   }
 
+  syncSchoolNotices(myName ? data.school : null);
   if (tab === "school") openSchool();
 }
 
@@ -1353,6 +1670,7 @@ function openRoom(id, other, label) {
   if (stopMessages) stopMessages();
 
   room = id;
+  if (noticeIsVisible("friend", id)) markNoticeChannel("friend", id);
   const version = ++roomVersion;
   const account = epoch;
 
@@ -1474,9 +1792,14 @@ function watchFriends() {
       }));
 
       renderFriends();
+      syncFriendNotices();
     },
     error => {
-      if (account === epoch) friendError(error);
+      if (account === epoch) {
+        friendError(error);
+        noticeErrors.add("friendRooms");
+        renderNotices();
+      }
     }
   );
 }
@@ -1656,6 +1979,7 @@ async function openSchool() {
     if (version !== schoolEpoch || me?.uid !== uid) return;
 
     schoolRoom = id;
+    if (noticeIsVisible("school", id)) markNoticeChannel("school", id);
     $("schoolHeading").textContent = "🏫 " + data.school;
     $("schoolStatus").textContent =
       "School group chat — latest 100 messages";
@@ -2051,6 +2375,7 @@ $("deleteForm").onsubmit = async event => {
 
     if (stopRooms) stopRooms();
     if (stopMessages) stopMessages();
+    for (const key of [...noticeWatches.keys()]) stopNoticeWatch(key);
 
     room = null;
     resetSchool();
@@ -2069,6 +2394,7 @@ $("deleteForm").onsubmit = async event => {
     let localFailed = false;
 
     try {
+      localStorage.removeItem(noticeKey(uid));
       for (const id of Object.keys(assistants)) {
         localStorage.removeItem("mango-chats-v2-" + uid + (id === "mango" ? "" : "-" + id));
       }
@@ -2117,6 +2443,7 @@ $("deleteForm").onsubmit = async event => {
     });
 
     if (auth.currentUser?.uid === uid) {
+      resetNotices(uid);
       watchFriends();
       loadProfile().catch(() => {});
     }
@@ -2128,6 +2455,7 @@ $("deleteForm").onsubmit = async event => {
 
 // Start the page.
 signupMode(false);
+renderNotices();
 renderAI();
 controls();
 
@@ -2168,6 +2496,7 @@ try {
     const changed = me?.uid !== user?.uid;
 
     me = user;
+    if (changed || noticeUid !== (user?.uid || null)) resetNotices(user?.uid || null);
     myName = null;
     profileTicket++;
     resetSchool();
