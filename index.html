@@ -267,6 +267,24 @@ label input,label select{width:100%}
 #aiMessages .bubble[data-assistant="apple"] .text{font-family:Georgia,"Times New Roman",serif}
 #aiMessages .bubble[data-assistant="banana"] .text{font-family:"Comic Sans MS","Chalkboard SE","Comic Neue",cursive}
 
+/* Mango updates page */
+#updates{max-width:880px;margin:0 auto;padding:36px 22px 50px}
+.updates-intro{padding:26px;border-radius:20px;border:1px solid #5b4933;
+  background:linear-gradient(125deg,#342a1e,#292929);margin-bottom:24px}
+.updates-intro h1{font-size:clamp(28px,5vw,42px);color:#ffbe55;margin:8px 0}
+.updates-intro p{margin:0;line-height:1.6;color:#d5cec3}
+.updates-kicker{color:#ffbe55;font-size:12px;font-weight:750;letter-spacing:.1em;text-transform:uppercase}
+.updates-list{display:grid;gap:14px}
+.update-post{border:1px solid #424242;border-radius:16px;background:#292929;padding:20px 22px}
+.update-post h2{font-size:20px;margin:9px 0;color:#eee}
+.update-post p,.update-post li{line-height:1.65;color:#ccc}
+.update-post ul{padding-left:22px;margin-bottom:0}
+.update-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#aaa;font-size:13px}
+.update-tag{background:#4a3922;color:#ffbe55;font-size:12px;font-weight:750;
+  padding:4px 9px;border-radius:99px}
+.update-tag.previous{background:#333;color:#ccc}
+.updates-footer{margin:24px 0 0;color:#aaa;font-size:13px}
+@media(max-width:650px){#updates{padding:20px 12px 36px}.update-post,.updates-intro{padding:17px}}
 </style>
 </head>
 
@@ -278,6 +296,7 @@ label input,label select{width:100%}
   <button id="aiTab" aria-pressed="false">🤖 AI</button>
   <button id="friendsTab" aria-pressed="false">💬 Friends</button>
   <button id="schoolTab" aria-pressed="false">🏫 School</button>
+  <button id="updatesTab" aria-pressed="false">📢 Updates</button>
   <button id="suggestTab">💡 Suggest</button>
   <button id="mangoNotifyButton" aria-label="Notifications" aria-haspopup="dialog">
     🔔 Alerts <span id="mangoNotifyBadge" hidden>0</span>
@@ -328,6 +347,47 @@ label input,label select{width:100%}
   <p>All four choices share one free AI engine. Each has its own chat list.</p>
   <p>Use the tabs above for games, friends, and school chat.</p>
   <button id="openAI">Open current AI chat →</button>
+</section>
+
+<section id="updates" aria-labelledby="updatesHeading" hidden>
+  <div class="updates-intro">
+    <div class="updates-kicker">Mango news</div>
+    <h1 id="updatesHeading">📢 What's new?</h1>
+    <p>Check here for new features, games, improvements, and announcements from Mango.</p>
+  </div>
+
+  <div class="updates-list">
+    <!-- Add new update posts above this first article. -->
+    <article class="update-post">
+      <div class="update-meta"><span class="update-tag">NEW</span><time datetime="2026-12-01">December 1, 2026</time></div>
+      <h2>📢 Introducing Mango Updates</h2>
+      <p>Mango now has a dedicated place for announcements and feature updates. Visit this tab to see what's new.</p>
+    </article>
+
+    <article class="update-post">
+      <div class="update-meta"><span class="update-tag">NEW FEATURE</span><time datetime="2026-12-01">December 1, 2026</time></div>
+      <h2>🔔 Notifications</h2>
+      <ul>
+        <li>Open Alerts to see your new friend and school chat notifications.</li>
+        <li>Mark notifications as read or clear your notification history.</li>
+        <li>Optional desktop alerts are available while Mango is open.</li>
+      </ul>
+    </article>
+
+    <article class="update-post">
+      <div class="update-meta"><span class="update-tag previous">FEATURE SPOTLIGHT</span></div>
+      <h2>🥭🍎🍌 Choose your AI assistant</h2>
+      <p>Chat with Mango, Apple, Banana, or a mix of all three. Each choice has its own chat list.</p>
+    </article>
+
+    <article class="update-post">
+      <div class="update-meta"><span class="update-tag previous">GAMES</span></div>
+      <h2>🎮 Explore Mango's arcade</h2>
+      <p>Try the original Mango Circuit and Kart Training Ground, plus the other games in the Games tab.</p>
+    </article>
+  </div>
+
+  <p class="updates-footer">Have a feature idea or found a bug? Use the Suggest button to tell us.</p>
 </section>
 
 <section id="ai" class="layout" hidden>
@@ -1109,7 +1169,7 @@ $("closeAccount").onclick = () => $("accountDialog").close();
 function showTab(value) {
   tab = value;
 
-  for (const name of ["home", "ai", "friends", "school", "games"]) {
+  for (const name of ["home", "ai", "friends", "school", "games", "updates"]) {
     const page = $(name);
     const button = $(name + "Tab");
 
@@ -1130,7 +1190,7 @@ function showTab(value) {
   }
 }
 
-for (const name of ["home", "ai", "friends", "school", "games"]) {
+for (const name of ["home", "ai", "friends", "school", "games", "updates"]) {
   const button = $(name + "Tab");
   if (button) button.onclick = () => showTab(name);
 }
