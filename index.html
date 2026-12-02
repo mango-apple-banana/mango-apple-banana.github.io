@@ -284,6 +284,19 @@ label input,label select{width:100%}
   padding:4px 9px;border-radius:99px}
 .update-tag.previous{background:#333;color:#ccc}
 .updates-footer{margin:24px 0 0;color:#aaa;font-size:13px}
+.updates-filterbar{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 12px}
+.updates-filterbar button[aria-pressed="true"]{background:#ffbe55;color:#171717;font-weight:700}
+.updates-controls{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#updatesFeedStatus{font-size:13px;color:#aaa;line-height:1.5}
+#updatesAutoFeed{margin-top:14px}
+#updatesAutoFeed .update-post{overflow-wrap:anywhere}
+#updatesAutoFeed .update-post a{color:#ffbe55;font-size:13px}
+#updatesArchive{margin-top:28px;border-top:1px solid #444;padding-top:20px}
+#updatesArchive summary{cursor:pointer;font-weight:700;color:#ffbe55;padding:6px 0 16px}
+.update-tag.games{background:#2d4436;color:#a9e8bf}
+.update-tag.features{background:#4a3922;color:#ffbe55}
+.update-tag.improvements{background:#293e52;color:#b6dcff}
+.update-tag.announcements{background:#503552;color:#f1c4fa}
 @media(max-width:650px){#updates{padding:20px 12px 36px}.update-post,.updates-intro{padding:17px}}
 </style>
 </head>
@@ -356,8 +369,22 @@ label input,label select{width:100%}
     <p>Check here for new features, games, improvements, and announcements from Mango.</p>
   </div>
 
-  <div class="updates-list">
-    <!-- Add new update posts above this first article. -->
+  <div class="updates-controls">
+    <span id="updatesFeedStatus" role="status">Recent updates. Connect to check for newer changes.</span>
+    <button id="refreshUpdates" type="button">↻ Refresh</button>
+  </div>
+  <div class="updates-filterbar" role="group" aria-label="Filter updates">
+    <button type="button" data-update-filter="all" aria-pressed="true">All</button>
+    <button type="button" data-update-filter="games" aria-pressed="false">🎮 Games</button>
+    <button type="button" data-update-filter="features" aria-pressed="false">✨ Features</button>
+    <button type="button" data-update-filter="improvements" aria-pressed="false">🛠 Improvements</button>
+    <button type="button" data-update-filter="announcements" aria-pressed="false">📢 Announcements</button>
+  </div>
+  <div class="updates-list" id="updatesAutoFeed" aria-label="Automatic updates"></div>
+  <details id="updatesArchive">
+    <summary>Previous featured updates</summary>
+    <div class="updates-list">
+    <!-- Optional hand-written updates can be added here. -->
     <article class="update-post">
       <div class="update-meta"><span class="update-tag">NEW</span><time datetime="2026-12-01">December 1, 2026</time></div>
       <h2>📢 Introducing Mango Updates</h2>
@@ -387,7 +414,8 @@ label input,label select{width:100%}
     </article>
   </div>
 
-  <p class="updates-footer">Have a feature idea or found a bug? Use the Suggest button to tell us.</p>
+  </details>
+  <p class="updates-footer">The automatic feed checks Mango's public GitHub changes and releases. Have a feature idea or found a bug? Use the Suggest button to tell us.</p>
 </section>
 
 <section id="ai" class="layout" hidden>
@@ -2721,5 +2749,209 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 </script>
 
+
+<script>
+(() => {
+  // Independent public changelog. It never accesses Mango's chat or account data.
+  const page = document.getElementById("updates");
+  const feed = document.getElementById("updatesAutoFeed");
+  const status = document.getElementById("updatesFeedStatus");
+  const refresh = document.getElementById("refreshUpdates");
+  const filters = Array.from(page.querySelectorAll("[data-update-filter]"));
+  const repository = "mango-apple-banana/mango-apple-banana.github.io";
+  const api = "https://api.github.com/repos/" + repository;
+  const project = "https://github.com/" + repository;
+  const cacheKey = "mango-public-updates-v1";
+  const interval = 5 * 60 * 1000;
+  const seed = [{"id":"a81286e38ed085c9e4c53a5b14e164a371e538c9","title":"Add Mango updates and announcements tab","date":"2026-12-02T06:16:56Z"},{"id":"02f32b36a8021c817b7e87f04ab9ac1c4ac4cd00","title":"Add Mango friend and school notification center","date":"2026-12-02T06:04:33Z"},{"id":"55aff6a7c3c338429bc4abaa0f1dd50e95a8115f","title":"Refresh games script for updated Ragdoll Archers address","date":"2026-10-28T01:19:48Z"},{"id":"aec412e1efeea5bf1694cda7a42131acd90d16a9","title":"Update Ragdoll Archers to requested game address","date":"2026-10-28T01:19:42Z"},{"id":"f8ce069d03ae0e420edf68a8d77e1862842ff65f","title":"Refresh games loader for Ragdoll Hit card","date":"2026-10-28T00:35:44Z"},{"id":"4aac9b60495ca52c12e3c75cddf831e38924db7a","title":"Add Ragdoll Hit card to Mango Games","date":"2026-10-28T00:35:40Z"},{"id":"14447f14900f835969ab9465d320a36217f6dfbb","title":"Load Smash Karts game iframe directly from inspected source page","date":"2026-10-27T23:52:01Z"},{"id":"98da3fc43bc9c9cd386c79902885160057119abc","title":"Restore previously working Smash Karts embed and refresh loading URLs","date":"2026-10-27T23:49:57Z"},{"id":"16fb8a2babd7e956e8b30e5bee7225577553acd8","title":"Restore previously working Smash Karts embed and refresh loading URLs","date":"2026-10-27T23:49:52Z"},{"id":"43d2e420955bd803337b431a4afb52ad29a5a589","title":"Restore previously working Smash Karts embed and refresh loading URLs","date":"2026-10-27T23:49:46Z"},{"id":"8fb85dc20bf999c276ad473f80ba6974d1460c4b","title":"Update Smash Karts iframe to user-provided address","date":"2026-10-27T23:34:17Z"},{"id":"b744eefec25e82c73f5f76d3d94eb62dba0340dc","title":"Refresh games script cache for official Smash Karts","date":"2026-10-27T23:21:16Z"},{"id":"2bea07099ae02dfd78b639aefb6566fea756f574","title":"Refresh Smash Karts page URL to bypass stale cached provider","date":"2026-10-27T23:21:11Z"},{"id":"56d25dc3c975db8a4060c0077d666ac7c32f83f7","title":"Use official Smash Karts site in Mango game iframe","date":"2026-10-27T23:19:51Z"},{"id":"ba65b953b515a3f0cf4aaef747563b19b2dae64d","title":"Update Smash Karts iframe to requested provider URL","date":"2026-10-27T22:37:53Z"},{"id":"c7a182308314d529ce47e68dea192acf83e0c6fc","title":"Undo newly added real games collection file","date":"2026-10-27T04:13:59Z"},{"id":"8b2583f160cca59d3e4b82569c3b51ab5896c0e6","title":"Undo real games collection loader","date":"2026-10-27T04:13:55Z"},{"id":"284b72dc37230d1cc0f7332dcd03909c5fa45767","title":"Load duplicate-safe real games collection","date":"2026-10-27T04:07:35Z"},{"id":"95c7528d19aa3777709bc65b9f5cb97bdee58701","title":"Install ten-game collection without duplicating existing cards","date":"2026-10-27T04:07:26Z"},{"id":"e263fa4391d12ad4a348335cabf5dda15d133871","title":"Update index.html","date":"2026-10-26T05:50:46Z"}];
+  let commits = seed;
+  let releases = [];
+  let selected = "all";
+  let checked = 0;
+  let loading = false;
+
+  try {
+    const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
+    if (cached && Array.isArray(cached.commits) && Array.isArray(cached.releases)) {
+      if (cached.commits.length) commits = cached.commits;
+      releases = cached.releases;
+      checked = Number(cached.checked) || 0;
+    }
+  } catch {}
+
+  function classify(title, release) {
+    if (release) return "announcements";
+    const text = title.toLowerCase();
+    if (/^\s*(announcement|announce|release|news)\s*[:(-]/.test(text) ||
+        /\b(announce|announcement|maintenance notice|scheduled downtime)\b/.test(text)) {
+      if (!/\b(add|create|build)\b.*\b(tab|page|feed|system)\b/.test(text)) return "announcements";
+    }
+    if (/^\s*(games?|gaming)\s*[:(-]/.test(text) ||
+        /\b(games?|arcade|kart|karts|archers|ragdoll|moto|racing|runner|stickman|paper\.io|circuit|training ground)\b/.test(text)) return "games";
+    if (/^\s*(fix|improve|perf|refactor|style|chore)\b/.test(text) ||
+        /\b(fix|fixed|repair|improve|improved|update|refresh|restore|optimize|adjust|correct|remove|prevent|resolve)\b/.test(text) &&
+        !/^\s*(add|introduce|create|launch|enable|feat)\b/.test(text)) return "improvements";
+    if (/^\s*(feat|feature|add|introduce|create|launch|enable|implement|new)\b/.test(text) ||
+        /\b(notification|assistant|feature|chat|messaging|signup|account)\b/.test(text)) return "features";
+    return "improvements";
+  }
+
+  const labels = {
+    games: "🎮 Games", features: "✨ New feature",
+    improvements: "🛠 Improvement", announcements: "📢 Announcement"
+  };
+  function cleanTitle(title) {
+    return String(title || "").trim().split("\n")[0].slice(0, 200);
+  }
+  function render() {
+    const seen = new Set();
+    const entries = [
+      ...releases.map(r => ({...r, release: true, category: "announcements"})),
+      ...commits.map(r => ({...r, release: false, category: classify(r.title, false)}))
+    ].filter(r => r.title && Number.isFinite(Date.parse(r.date)))
+     .sort((a,b) => Date.parse(b.date) - Date.parse(a.date))
+     .filter(r => {
+       const key = r.title.trim().toLowerCase();
+       if (seen.has(key)) return false;
+       seen.add(key);
+       return selected === "all" || selected === r.category;
+     });
+    feed.replaceChildren();
+
+    if (!entries.length) {
+      const empty = document.createElement("p");
+      empty.className = "small";
+      empty.textContent = "No recent updates in this category yet.";
+      feed.append(empty);
+      return;
+    }
+
+    for (const entry of entries.slice(0, 30)) {
+      const article = document.createElement("article");
+      article.className = "update-post";
+      const meta = document.createElement("div");
+      meta.className = "update-meta";
+      const badge = document.createElement("span");
+      badge.className = "update-tag " + entry.category;
+      badge.textContent = labels[entry.category];
+      const date = document.createElement("time");
+      date.dateTime = entry.date;
+      date.textContent = new Date(entry.date).toLocaleDateString(undefined, {
+        year: "numeric", month: "short", day: "numeric"
+      });
+      meta.append(badge,date);
+
+      const title = document.createElement("h2");
+      title.textContent = entry.title;
+      article.append(meta,title);
+
+      if (entry.release && entry.description) {
+        const description = document.createElement("p");
+        description.textContent = entry.description;
+        description.style.whiteSpace = "pre-wrap";
+        article.append(description);
+      }
+
+      const link = document.createElement("a");
+      if (entry.release && typeof entry.tag === "string") {
+        link.href = project + "/releases/tag/" + encodeURIComponent(entry.tag);
+        link.textContent = "Read announcement";
+      } else if (!entry.release && /^[a-f0-9]{40}$/i.test(entry.id)) {
+        link.href = project + "/commit/" + entry.id;
+        link.textContent = "See change";
+      } else {
+        link.href = project;
+        link.textContent = "View project";
+      }
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      article.append(link);
+      feed.append(article);
+    }
+  }
+
+  async function getJSON(path) {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 12000);
+    try {
+      const response = await fetch(api + path, {
+        headers: {Accept: "application/vnd.github+json"},
+        signal: abort.signal
+      });
+      if (!response.ok) throw Error("GitHub HTTP " + response.status);
+      const data = await response.json();
+      if (!Array.isArray(data)) throw Error("Unexpected response");
+      return data;
+    } finally { clearTimeout(timer); }
+  }
+
+  async function checkUpdates(force = false) {
+    if (loading || (!force && Date.now() - checked < interval)) return;
+    loading = true;
+    refresh.disabled = true;
+    status.textContent = "Checking for new Mango updates…";
+    try {
+      const [newCommits,newReleases] = await Promise.allSettled([
+        getJSON("/commits?per_page=50"),
+        getJSON("/releases?per_page=20")
+      ]);
+      if (newCommits.status === "fulfilled") {
+        commits = newCommits.value.map(r => ({
+          id: r.sha,
+          title: cleanTitle(r.commit?.message),
+          date: r.commit?.committer?.date || r.commit?.author?.date
+        })).filter(r => r.title && r.date);
+      }
+      if (newReleases.status === "fulfilled") {
+        releases = newReleases.value.filter(r => !r.draft).map(r => ({
+          id: String(r.id),
+          title: cleanTitle(r.name || r.tag_name),
+          tag: r.tag_name,
+          description: String(r.body || "").slice(0, 800),
+          date: r.published_at || r.created_at
+        }));
+      }
+      checked = Date.now();
+      try { localStorage.setItem(cacheKey, JSON.stringify({commits,releases,checked})); }
+      catch {}
+      if (newCommits.status === "fulfilled" && newReleases.status === "fulfilled") {
+        status.textContent = "Automatically updated · " + new Date(checked).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+      } else {
+        status.textContent = "Some updates could not be refreshed. Showing the latest available changes.";
+      }
+      render();
+    } catch {
+      checked = Date.now();
+      status.textContent = "Couldn't refresh right now. Showing saved updates.";
+    } finally {
+      loading = false;
+      refresh.disabled = false;
+    }
+  }
+
+  for (const button of filters) {
+    button.onclick = () => {
+      selected = button.dataset.updateFilter;
+      for (const b of filters) b.setAttribute("aria-pressed", String(b === button));
+      render();
+    };
+  }
+  refresh.onclick = () => checkUpdates(true);
+  new MutationObserver(() => {
+    if (!page.hidden) {
+      render();
+      checkUpdates();
+    }
+  }).observe(page,{attributes:true,attributeFilter:["hidden"]});
+  setInterval(() => {
+    if (!page.hidden && document.visibilityState === "visible") checkUpdates();
+  },interval);
+  document.addEventListener("visibilitychange", () => {
+    if (!page.hidden && document.visibilityState === "visible") checkUpdates();
+  });
+  render();
+  if (!page.hidden) checkUpdates();
+})();
+</script>
 </body>
 </html>
