@@ -2803,13 +2803,25 @@ window.addEventListener("DOMContentLoaded", () => {
   function cleanTitle(title) {
     return String(title || "").trim().split("\n")[0].slice(0, 200);
   }
+  // Pinned public announcements written by Mango.
+  const pinnedAnnouncements = [{
+    id: "get-latest-mango",
+    title: "📢 How to get the latest Mango updates",
+    date: "2026-12-01T12:00:00-08:00",
+    category: "announcements",
+    release: false,
+    pinned: true,
+    description: "To access the latest games, features, and improvements, you may need to refresh Mango.\n\nIf you’re using Mango in a browser:\n• Windows / Chromebook: Ctrl + Shift + R\n• Mac (Chrome / Firefox): Command + Shift + R\n• Mac (Safari): Option + Command + R\n\nIf you’ve installed Mango as an app:\n• Close and reopen Mango.\n• If the latest features still don’t appear, uninstall Mango and reinstall it using the Install Mango button on our website.\n• There is no universal keyboard shortcut for reinstalling an app. Reinstalling is usually not necessary.\n\nThank you for using Mango! 🥭"
+  }];
+
   function render() {
     const seen = new Set();
     const entries = [
+      ...pinnedAnnouncements,
       ...releases.map(r => ({...r, release: true, category: "announcements"})),
       ...commits.map(r => ({...r, release: false, category: classify(r.title, false)}))
     ].filter(r => r.title && Number.isFinite(Date.parse(r.date)))
-     .sort((a,b) => Date.parse(b.date) - Date.parse(a.date))
+     .sort((a,b) => Number(!!b.pinned) - Number(!!a.pinned) || Date.parse(b.date) - Date.parse(a.date))
      .filter(r => {
        const key = r.title.trim().toLowerCase();
        if (seen.has(key)) return false;
@@ -2833,7 +2845,7 @@ window.addEventListener("DOMContentLoaded", () => {
       meta.className = "update-meta";
       const badge = document.createElement("span");
       badge.className = "update-tag " + entry.category;
-      badge.textContent = labels[entry.category];
+      badge.textContent = entry.pinned ? "📌 Pinned announcement" : labels[entry.category];
       const date = document.createElement("time");
       date.dateTime = entry.date;
       date.textContent = new Date(entry.date).toLocaleDateString(undefined, {
@@ -2845,11 +2857,16 @@ window.addEventListener("DOMContentLoaded", () => {
       title.textContent = entry.title;
       article.append(meta,title);
 
-      if (entry.release && entry.description) {
+      if ((entry.release || entry.pinned) && entry.description) {
         const description = document.createElement("p");
         description.textContent = entry.description;
         description.style.whiteSpace = "pre-wrap";
         article.append(description);
+      }
+
+      if (entry.pinned) {
+        feed.append(article);
+        continue;
       }
 
       const link = document.createElement("a");
