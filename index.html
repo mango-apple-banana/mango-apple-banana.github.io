@@ -547,6 +547,12 @@ label input,label select{width:100%}
 
     <div id="signupFields" class="stack" hidden>
       <label>
+        Real first name
+        <input id="signupRealName" maxlength="40" autocomplete="given-name"
+          placeholder="Your first name">
+      </label>
+      <p class="small">Your self-entered first name will appear next to your new private friend messages. Do not enter your full name. Your school chat will still show only your username.</p>
+      <label>
         Username / Mango ID
         <input id="signupUsername" minlength="3" maxlength="20"
           pattern="[A-Za-z0-9_]{3,20}" autocomplete="nickname"
@@ -579,6 +585,16 @@ label input,label select{width:100%}
 
   <div id="accountPanel" hidden>
     <p id="accountInfo"></p>
+    <form id="realNameForm" class="stack" hidden>
+      <label>
+        Real first name
+        <input id="accountRealName" maxlength="40" autocomplete="given-name"
+          placeholder="Your first name" required>
+      </label>
+      <p class="small">Add your first name to continue sending friend messages. It is shared with direct-message recipients; it is not verified. Do not enter a full name.</p>
+      <button id="saveRealName" class="primary">Save first name</button>
+    </form>
+    <p id="savedRealName" class="small" hidden></p>
 
     <form id="profileForm" class="stack" hidden>
       <p class="small">
@@ -902,7 +918,7 @@ function watchNoticeRoom(kind, id, label, other = null) {
           id: key + ":" + doc.id, kind, room: id, at, read: false,
           label: kind === "friend" ? friendLabel(other) : label,
           text: (kind === "school" && m.username ? "@" + m.username + ": " : "") +
-            String(m.text || "New message").slice(0, 180)
+            (kind === "friend" ? unpackFriendMessage(m.text).text : String(m.text || "New message")).slice(0, 180)
         };
         if (!noticeState.entries.some(entry => entry.id === n.id)) {
           noticeState.entries.push(n);
@@ -991,6 +1007,46 @@ window.addEventListener("focus", markVisibleNotices);
 
 const normalize = s => s.trim().replace(/^@/, "").toLowerCase();
 const validName = s => /^[a-z0-9_]{3,20}$/.test(s);
+// First names are self-reported. Use the existing Auth profile, not a public directory.
+const cleanRealName = value => String(value || "").trim().replace(/\s+/g, " ");
+const validRealName = value => {
+  const name = cleanRealName(value);
+  return name.length >= 1 && name.length <= 40 &&
+    /^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u.test(name);
+};
+const myRealName = () => validRealName(me?.displayName) ? cleanRealName(me.displayName) : "";
+function refreshRealNameForm(prompt = false) {
+  const name = myRealName();
+  $("realNameForm").hidden = !me || !!name;
+  $("savedRealName").hidden = !name;
+  $("savedRealName").textContent = name ? "Friend chat name: " + name + " (self-entered)" : "";
+  if (!me) $("accountRealName").value = "";
+  if (me && !name && prompt && !deleting && !$("accountDialog").open) {
+    $("accountDialog").showModal();
+  }
+}
+function friendMessagePrefix(name) {
+  return "[Mango name: " + name + "]\n";
+}
+function unpackFriendMessage(value) {
+  const text = String(value || "");
+  const match = text.match(/^\[Mango name: ([^\]\n]+)\]\n/);
+  if (!match || !validRealName(match[1])) return {name:"", text};
+  return {name:cleanRealName(match[1]), text:text.slice(match[0].length)};
+}
+async function saveRealName(user, value) {
+  const name = cleanRealName(value);
+  if (!validRealName(name)) throw Error("Enter your real first name using letters, spaces, hyphens or apostrophes (up to 40 characters).");
+  if (!user || auth.currentUser?.uid !== user.uid) throw Error("Sign in again to save your name.");
+  await A.updateProfile(user, {displayName:name});
+  if (me?.uid === user.uid && auth.currentUser?.uid === user.uid) {
+    refreshRealNameForm();
+    controls();
+    if (room && $("friendStatus").textContent.startsWith("Add your first name")) {
+      $("friendStatus").textContent = "Latest 100 messages · Names are self-entered";
+    }
+  }
+}
 const fail = (id, e) => {
   $(id).textContent = e.message || String(e);
 };
@@ -1049,8 +1105,11 @@ function controls() {
 
   set("copyId", !ready || !myName);
   set("startFriend", !ready || !myName || opening);
-  set("friendInput", !ready || !room || friendSending);
-  set("friendSend", !ready || !room || friendSending);
+  const realName = myRealName();
+  set("friendInput", !ready || !room || friendSending || !realName);
+  set("friendSend", !ready || !room || friendSending || !realName);
+  $("friendInput").placeholder = ready && !realName ? "Add your first name in Account to send" : "Message your friend…";
+  $("friendInput").maxLength = realName ? 2000 - friendMessagePrefix(realName).length : 2000;
 
   set("schoolInput", !ready || !schoolReady || schoolSending);
   set("schoolSend", !ready || !schoolReady || schoolSending);
@@ -1063,7 +1122,7 @@ function controls() {
     schoolSending || suggestSending || deleting
   );
 
-  ["submitAccount", "switchMode", "reset", "saveProfile"].forEach(id => {
+  ["submitAccount", "switchMode", "reset", "saveProfile", "saveRealName"].forEach(id => {
     set(id, accountBusy || !auth || deleting);
   });
 
@@ -1140,6 +1199,7 @@ function requiredFields() {
   }
 
   $("signupUsername").required = signup && !me;
+  $("signupRealName").required = signup && !me;
 }
 
 function locations(prefix) {
@@ -1774,7 +1834,7 @@ function openRoom(id, other, label) {
   $("friendInput").value = "";
   $("friendMessages").replaceChildren();
   $("friendHeading").textContent = "💬 " + label;
-  $("friendStatus").textContent = "Latest 100 messages";
+  $("friendStatus").textContent = myRealName() ? "Latest 100 messages · Names are self-entered" : "Add your first name in Account to send messages.";
 
   controls();
 
@@ -1793,10 +1853,12 @@ function openRoom(id, other, label) {
         const message = document.data();
         const mine = message.sender === me?.uid;
 
+        const display = unpackFriendMessage(message.text);
+        const sender = mine ? "You" : label;
         bubble(
           "friendMessages",
-          mine ? "You" : label,
-          message.text,
+          sender + (display.name ? " · " + display.name : ""),
+          display.text,
           mine
         );
       }
@@ -1986,9 +2048,18 @@ $("friendForm").onsubmit = async event => {
   event.preventDefault();
 
   if (!me || !room || friendSending || deleting) return;
-
-  const text = $("friendInput").value.trim();
-  if (!text) return;
+  const realName = myRealName();
+  if (!realName) {
+    refreshRealNameForm(true);
+    return;
+  }
+  const body = $("friendInput").value.trim();
+  if (!body) return;
+  const text = friendMessagePrefix(realName) + body;
+  if (text.length > 2000) {
+    $("friendStatus").textContent = "Please shorten your message.";
+    return;
+  }
 
   const account = epoch;
   const target = room;
@@ -2329,18 +2400,23 @@ $("accountForm").onsubmit = event => {
   const email = $("email").value.trim();
   const password = $("password").value;
   const name = normalize($("signupUsername").value);
+  const realName = cleanRealName($("signupRealName").value);
   const { city, school } = locations("signup");
 
-  if (creating && (!validName(name) || !city || !school)) {
+  if (creating && (!validName(name) || !validRealName(realName) || !city || !school)) {
     $("accountStatus").textContent =
-      "Choose a valid username, city, and school.";
+      "Choose a valid username, real first name, city, and school.";
     return;
   }
 
   accountAction(async () => {
     if (!creating) {
-      await A.signInWithEmailAndPassword(auth, email, password);
-      $("accountDialog").close();
+      const result = await A.signInWithEmailAndPassword(auth, email, password);
+      if (validRealName(result.user.displayName)) $("accountDialog").close();
+      else {
+        refreshRealNameForm(true);
+        $("accountStatus").textContent = "Add your first name to send friend messages.";
+      }
       return;
     }
 
@@ -2358,11 +2434,14 @@ $("accountForm").onsubmit = event => {
 
     try {
       await saveProfile(result.user.uid, name, city, school);
+      await saveRealName(result.user, realName);
       $("accountStatus").textContent =
         "Welcome! Your Mango ID is @" + name;
     } catch (error) {
       if (me?.uid === result.user.uid) {
         $("profileUsername").value = name;
+        $("accountRealName").value = realName;
+        refreshRealNameForm(true);
         fillLocations("profile", { city, school });
         $("profileForm").hidden = false;
       }
@@ -2371,6 +2450,17 @@ $("accountForm").onsubmit = event => {
         "Your login was created, but your Mango ID was not saved: " +
         error.message + " Complete the form below.";
     }
+  });
+};
+
+$("realNameForm").onsubmit = event => {
+  event.preventDefault();
+  if (!me) return;
+  const user = me;
+  const name = $("accountRealName").value;
+  accountAction(async () => {
+    await saveRealName(user, name);
+    $("accountStatus").textContent = "First name saved. You can now send friend messages.";
   });
 };
 
@@ -2616,6 +2706,7 @@ try {
     $("accountButton").textContent = me ? "Account" : "Sign in";
     $("accountForm").hidden = !!me;
     $("accountPanel").hidden = !me;
+    refreshRealNameForm(!!me && !signup);
     $("profileForm").hidden = true;
     $("savedProfile").textContent = "";
     $("password").value = "";
