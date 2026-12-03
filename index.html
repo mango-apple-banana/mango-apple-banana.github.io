@@ -210,6 +210,9 @@ aside h2{margin:0;font-size:16px}
   font-weight:700;color:#ffbe55;pointer-events:none}
 .friend-id-hint{font-size:12px;color:#aaa;margin:6px 0;line-height:1.4}
 #school{height:calc(100dvh - 90px)}
+.school-name-choice{display:flex;flex-direction:row;align-items:flex-start;gap:8px;
+  color:#bdbdbd;font-size:12px;line-height:1.45;margin:4px 0}
+.school-name-choice input{width:auto;flex-shrink:0;accent-color:#ffbe55;margin-top:2px}
 dialog{
   width:min(470px,94vw);
   max-height:90dvh;
@@ -515,6 +518,10 @@ label input,label select{width:100%}
     <div id="schoolMessages" class="messages" role="log"
       aria-label="School conversation" aria-live="polite"></div>
 
+    <label class="school-name-choice">
+      <input id="schoolShowName" type="checkbox" disabled>
+      Share my first name on messages in this school chat (optional). Everyone in this group can see and copy it, and school membership is not verified.
+    </label>
     <form id="schoolForm" class="composer">
       <input id="schoolInput" placeholder="Message your school…"
         aria-label="Message your school" maxlength="2000" required disabled>
@@ -551,7 +558,7 @@ label input,label select{width:100%}
         <input id="signupRealName" maxlength="40" autocomplete="given-name"
           placeholder="Your first name">
       </label>
-      <p class="small">Your self-entered first name will appear next to your new private friend messages. Do not enter your full name. Your school chat will still show only your username.</p>
+      <p class="small">Your self-entered first name will appear next to your new private friend messages. Do not enter your full name. School Chat shows your username unless you choose to share your first name with the group.</p>
       <label>
         Username / Mango ID
         <input id="signupUsername" minlength="3" maxlength="20"
@@ -591,7 +598,7 @@ label input,label select{width:100%}
         <input id="accountRealName" maxlength="40" autocomplete="given-name"
           placeholder="Your first name" required>
       </label>
-      <p class="small">Add your first name to continue sending friend messages. It is shared with direct-message recipients; it is not verified. Do not enter a full name.</p>
+      <p class="small">Add your first name to continue sending friend and school messages. It is shared with direct-message recipients and optionally with your school group; it is not verified. Do not enter a full name.</p>
       <button id="saveRealName" class="primary">Save first name</button>
     </form>
     <p id="savedRealName" class="small" hidden></p>
@@ -918,7 +925,7 @@ function watchNoticeRoom(kind, id, label, other = null) {
           id: key + ":" + doc.id, kind, room: id, at, read: false,
           label: kind === "friend" ? friendLabel(other) : label,
           text: (kind === "school" && m.username ? "@" + m.username + ": " : "") +
-            (kind === "friend" ? unpackFriendMessage(m.text).text : String(m.text || "New message")).slice(0, 180)
+            unpackFriendMessage(m.text || "New message").text.slice(0, 180)
         };
         if (!noticeState.entries.some(entry => entry.id === n.id)) {
           noticeState.entries.push(n);
@@ -1045,6 +1052,9 @@ async function saveRealName(user, value) {
     if (room && $("friendStatus").textContent.startsWith("Add your first name")) {
       $("friendStatus").textContent = "Latest 100 messages · Names are self-entered";
     }
+    if (schoolRoom && $("schoolStatus").textContent.startsWith("Add your first name")) {
+      $("schoolStatus").textContent = "School group chat — latest 100 messages";
+    }
   }
 }
 const fail = (id, e) => {
@@ -1111,8 +1121,13 @@ function controls() {
   $("friendInput").placeholder = ready && !realName ? "Add your first name in Account to send" : "Message your friend…";
   $("friendInput").maxLength = realName ? 2000 - friendMessagePrefix(realName).length : 2000;
 
-  set("schoolInput", !ready || !schoolReady || schoolSending);
-  set("schoolSend", !ready || !schoolReady || schoolSending);
+  set("schoolInput", !ready || !schoolReady || schoolSending || !realName);
+  set("schoolSend", !ready || !schoolReady || schoolSending || !realName);
+  set("schoolShowName", !ready || !schoolReady || schoolSending || !realName);
+  $("schoolInput").placeholder = ready && !realName
+    ? "Add your first name in Account to send" : "Message your school…";
+  $("schoolInput").maxLength = realName && $("schoolShowName").checked
+    ? 2000 - friendMessagePrefix(realName).length : 2000;
 
   set("logout", accountBusy || thinking || loading || deleting);
 
@@ -2102,6 +2117,7 @@ function resetSchool() {
   schoolSending = false;
 
   $("schoolInput").value = "";
+  $("schoolShowName").checked = false;
   $("schoolMessages").replaceChildren();
   $("schoolHeading").textContent = "🏫 School Chat";
   $("schoolStatus").textContent =
@@ -2164,7 +2180,7 @@ async function openSchool() {
     if (noticeIsVisible("school", id)) markNoticeChannel("school", id);
     $("schoolHeading").textContent = "🏫 " + data.school;
     $("schoolStatus").textContent =
-      "School group chat — latest 100 messages";
+      myRealName() ? "School group chat — latest 100 messages" : "Add your first name in Account to send messages.";
 
     stopSchool = F.onSnapshot(
       F.query(
@@ -2181,10 +2197,12 @@ async function openSchool() {
           const message = document.data();
           const mine = message.sender === uid;
 
+          const display = unpackFriendMessage(message.text);
+          const sender = mine ? "You" : "@" + message.username;
           bubble(
             "schoolMessages",
-            mine ? "You" : "@" + message.username,
-            message.text,
+            sender + (display.name ? " · " + display.name : ""),
+            display.text,
             mine
           );
         }
@@ -2206,6 +2224,8 @@ async function openSchool() {
   }
 }
 
+$("schoolShowName").addEventListener("change", controls);
+
 $("schoolForm").onsubmit = async event => {
   event.preventDefault();
 
@@ -2214,8 +2234,18 @@ $("schoolForm").onsubmit = async event => {
     schoolSending || deleting
   ) return;
 
-  const text = $("schoolInput").value.trim();
-  if (!text) return;
+  const realName = myRealName();
+  if (!realName) {
+    refreshRealNameForm(true);
+    return;
+  }
+  const body = $("schoolInput").value.trim();
+  if (!body) return;
+  const text = $("schoolShowName").checked ? friendMessagePrefix(realName) + body : body;
+  if (text.length > 2000) {
+    $("schoolStatus").textContent = "Please shorten your message.";
+    return;
+  }
 
   const version = schoolEpoch;
   const uid = me.uid;
@@ -2415,7 +2445,7 @@ $("accountForm").onsubmit = event => {
       if (validRealName(result.user.displayName)) $("accountDialog").close();
       else {
         refreshRealNameForm(true);
-        $("accountStatus").textContent = "Add your first name to send friend messages.";
+        $("accountStatus").textContent = "Add your first name to send friend and school messages.";
       }
       return;
     }
@@ -2460,7 +2490,7 @@ $("realNameForm").onsubmit = event => {
   const name = $("accountRealName").value;
   accountAction(async () => {
     await saveRealName(user, name);
-    $("accountStatus").textContent = "First name saved. You can now send friend messages.";
+    $("accountStatus").textContent = "First name saved. You can now send friend and school messages.";
   });
 };
 
