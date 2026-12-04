@@ -1060,6 +1060,7 @@ function friendMessagePrefix(name) {
   return "[Mango name: " + name + "]\n";
 }
 function chessNotice(value, sender) {
+  if (value === "[Mango chess reset v1]") return "";
   const prefix = "[Mango chess v1] ";
   if (typeof value !== "string" || !value.startsWith(prefix)) return null;
   try {
