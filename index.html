@@ -1040,12 +1040,16 @@ function chessNotice(value, sender) {
   try {
     const e = JSON.parse(value.slice(prefix.length));
     if (!e || !/^[a-f0-9-]{36}$/.test(e.id) || ![e.w,e.b].includes(sender)) return null;
-    if (e.t === "invite" && sender === e.w) return "♟ Chess challenge — open Mango Chess Online to accept.";
+    if (e.t === "invite" && sender === e.w) {
+      const names = {"0":"Untimed","1+0":"Bullet 1 min","3+2":"Blitz 3+2","5+0":"Blitz 5 min","10+0":"Rapid 10 min","15+10":"Rapid 15+10","30+0":"Classical 30 min"};
+      const mode = Object.hasOwn(names, e.tc) ? names[e.tc] : "Untimed";
+      return "♟ Chess challenge (" + mode + ") — open Mango Chess Online to accept.";
+    }
     if (e.t === "accept" && sender === e.b) return "♟ Chess challenge accepted.";
     if (e.t === "decline" && sender === e.b) return "♟ Chess challenge declined.";
     if (e.t === "cancel" && sender === e.w) return "♟ Chess challenge cancelled.";
     if (e.t === "resign") return "♟ Chess game ended by resignation.";
-    if (e.t === "move") return "";
+    if (e.t === "move" || e.t === "timeout") return "";
   } catch {}
   return null;
 }
