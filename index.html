@@ -918,11 +918,13 @@ function watchNoticeRoom(kind, id, label, other = null) {
         if (at === latestAt) latestIds.add(doc.id);
         if (at < oldAt || (at === oldAt && oldIds.has(doc.id))) continue;
         if (m.sender === uid || noticeIsVisible(kind, id)) continue;
+        const chess = kind === "friend" ? chessNotice(m.text, m.sender) : null;
+        if (chess === "") continue;
         const n = {
           id: key + ":" + doc.id, kind, room: id, at, read: false,
           label: kind === "friend" ? friendLabel(other) : label,
           text: (kind === "school" && m.username ? "@" + m.username + ": " : "") +
-            unpackFriendMessage(m.text || "New message").text.slice(0, 180)
+            (chess ?? unpackFriendMessage(m.text || "New message").text).slice(0, 180)
         };
         if (!noticeState.entries.some(entry => entry.id === n.id)) {
           noticeState.entries.push(n);
@@ -1031,6 +1033,21 @@ function refreshRealNameForm(prompt = false) {
 }
 function friendMessagePrefix(name) {
   return "[Mango name: " + name + "]\n";
+}
+function chessNotice(value, sender) {
+  const prefix = "[Mango chess v1] ";
+  if (typeof value !== "string" || !value.startsWith(prefix)) return null;
+  try {
+    const e = JSON.parse(value.slice(prefix.length));
+    if (!e || !/^[a-f0-9-]{36}$/.test(e.id) || ![e.w,e.b].includes(sender)) return null;
+    if (e.t === "invite" && sender === e.w) return "♟ Chess challenge — open Mango Chess Online to accept.";
+    if (e.t === "accept" && sender === e.b) return "♟ Chess challenge accepted.";
+    if (e.t === "decline" && sender === e.b) return "♟ Chess challenge declined.";
+    if (e.t === "cancel" && sender === e.w) return "♟ Chess challenge cancelled.";
+    if (e.t === "resign") return "♟ Chess game ended by resignation.";
+    if (e.t === "move") return "";
+  } catch {}
+  return null;
 }
 function unpackFriendMessage(value) {
   const text = String(value || "");
@@ -1867,6 +1884,20 @@ function openRoom(id, other, label) {
         const message = document.data();
         const mine = message.sender === me?.uid;
 
+        const chess = chessNotice(message.text, message.sender);
+        if (chess !== null) {
+          if (chess) {
+            const line = bubble("friendMessages", mine ? "You" : label, chess + " ", mine);
+            const link = window.document.createElement("a");
+            link.href = "./mango-chess-online.html";
+            link.target = "_blank";
+            link.rel = "noopener";
+            link.textContent = "Open Chess";
+            link.style.color = "#f4c26c";
+            line.append(link);
+          }
+          continue;
+        }
         const display = unpackFriendMessage(message.text);
         const sender = mine ? "You" : label;
         bubble(
