@@ -14,8 +14,8 @@ dialog{border:1px solid #65747b;background:#29363d;color:#fff;border-radius:13px
 
 [hidden]{display:none!important}a{color:var(--gold)}.navlink{display:inline-block;text-decoration:none;border-radius:8px;padding:10px;background:#313e45;font-weight:650}.lobby{padding:16px}.lobby h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted)}.challenge-form{display:flex;flex-wrap:wrap;gap:8px}.challenge-form input{flex:1;min-width:130px;background:#171c20;color:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}#games{display:grid;gap:8px;margin-top:12px}.match{padding:12px;border:1px solid var(--line);border-radius:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.match p{margin:3px 0;font-size:12px;color:var(--muted)}.match-info{flex:1;min-width:100px}.who{border:0;background:none;color:var(--gold);font:inherit;font-weight:700;padding:0;cursor:pointer;text-decoration:underline;text-align:left}.identity .who{font-size:16px}.online-msg{min-height:20px;margin:10px 0;color:var(--gold)}.history{padding:15px;max-height:210px;overflow:auto;white-space:pre-wrap;line-height:1.7}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#2d3a40;border-radius:8px;padding:12px;text-align:center}.stat strong{display:block;font-size:22px}dialog{max-width:90vw;width:360px;color:#fff;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}dialog::backdrop{background:#0009}.topnav{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px}.player .identity{overflow:hidden}.player .who{overflow-wrap:anywhere}.pill{font-size:12px;color:var(--muted)}
 </style></head><body><main><header><div class="logo">♞</div><div><h1>Mango Chess Online</h1><p>Challenge anyone with a Mango ID.</p></div></header><div class="topnav"><a class="navlink" href="./mango-chess.html">← Local / Computer chess</a><a class="navlink" href="./index.html" target="_top">Mango Account</a></div>
-<div class="layout"><section class="board-zone"><div class="player"><div class="avatar" id="topAvatar">♚</div><div class="identity"><button class="who" id="topName" disabled>Opponent</button><div class="pill" id="topColor"></div></div></div><div class="board-frame"><div class="board" id="board" role="group" aria-label="Online chessboard"></div></div><div class="player"><div class="avatar" id="bottomAvatar">♔</div><div class="identity"><button class="who" id="bottomName" disabled>You</button><div class="pill" id="bottomColor"></div></div></div><div class="panel"><div class="status" id="gameStatus" role="status">Choose or accept a challenge to play.</div><div class="history" id="history">No moves yet.</div><div class="game-buttons"><button class="control" id="resign" disabled>Resign</button></div></div></section>
-<aside class="panel"><div class="panel-title"><strong>Online lobby</strong><span class="tag">Casual</span></div><div class="lobby"><p id="account" class="muted">Connecting to Mango…</p><button id="myStats" class="control" disabled>My chess stats</button><h2 style="margin-top:20px">Challenge a player</h2><form id="challenge" class="challenge-form"><input id="opponent" placeholder="@Mango ID" aria-label="Opponent Mango ID" maxlength="21" required disabled><button id="send" class="control primary" disabled>Send challenge</button></form><p class="muted">No extra account needed. @ is optional. Untimed games.</p><div id="message" class="online-msg" role="status"></div><h2>Challenges &amp; games</h2><div id="games"><p class="muted">Sign in to view your games.</p></div></div></aside></div></main>
+<div class="layout"><section class="board-zone"><div class="player"><div class="avatar" id="topAvatar">♚</div><div class="identity"><button class="who" id="topName" disabled>Opponent</button><div class="pill" id="topColor"></div></div><div class="clock" id="topClock">—</div></div><div class="board-frame"><div class="board" id="board" role="group" aria-label="Online chessboard"></div></div><div class="player"><div class="avatar" id="bottomAvatar">♔</div><div class="identity"><button class="who" id="bottomName" disabled>You</button><div class="pill" id="bottomColor"></div></div><div class="clock" id="bottomClock">—</div></div><div class="panel"><div class="status" id="gameStatus" role="status">Choose or accept a challenge to play.</div><div class="history" id="history">No moves yet.</div><div class="game-buttons"><button class="control" id="resign" disabled>Resign</button><button class="control primary" id="claim" hidden>Claim time result</button></div></div></section>
+<aside class="panel"><div class="panel-title"><strong>Online lobby</strong><span class="tag">Casual</span></div><div class="lobby"><p id="account" class="muted">Connecting to Mango…</p><button id="myStats" class="control" disabled>My chess stats</button><h2 style="margin-top:20px">Challenge a player</h2><form id="challenge" class="challenge-form"><input id="opponent" placeholder="@Mango ID" aria-label="Opponent Mango ID" maxlength="21" required disabled><label style="width:100%;margin-top:4px" for="timeControl">GAME TYPE / TIME CONTROL</label><select id="timeControl" disabled><option value="1+0">Bullet — 1 min</option><option value="3+2">Blitz — 3 min + 2 sec</option><option value="5+0">Blitz — 5 min</option><option value="10+0" selected>Rapid — 10 min</option><option value="15+10">Rapid — 15 min + 10 sec</option><option value="30+0">Classical — 30 min</option><option value="0">Untimed — no clock</option></select><button id="send" class="control primary" disabled>Send challenge</button></form><p class="muted">No extra account needed. @ is optional. Your friend will see the chosen game type before accepting. Timed games are casual. Clocks use server-recorded move times; refresh both devices before playing.</p><div id="message" class="online-msg" role="status"></div><h2>Challenges &amp; games</h2><div id="games"><p class="muted">Sign in to view your games.</p></div></div></aside></div></main>
 <dialog id="profile"><h2 id="profileTitle">Chess profile</h2><p id="profileScope" class="muted"></p><div class="stats"><div class="stat"><strong id="wins">0</strong>Wins</div><div class="stat"><strong id="losses">0</strong>Losses</div><div class="stat"><strong id="draws">0</strong>Draws</div></div><p id="total" class="muted"></p><button class="control primary" id="profileChallenge">Challenge player</button> <button class="control" id="closeProfile">Close</button></dialog>
 <script>
 
@@ -72,6 +72,19 @@ function computer(s,level){let ms=ordered(s,legal(s));if(!ms.length)return null;
 function endReason(s,keys,ms=legal(s)){if(!ms.length)return check(s)?(s.turn==='w'?'Black':'White')+' wins by checkmate!':'Draw — stalemate';if(dead(s))return 'Draw — insufficient material';if(s.half>=100)return 'Draw — 50-move rule';if(keys.filter(k=>k===repetitionKey(s)).length>=3)return 'Draw — threefold repetition';return ''}
 
 const PREFIX='[Mango chess v1] ', alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',limit=480;
+const controls={
+ '0':{name:'Untimed',base:0,inc:0},
+ '1+0':{name:'Bullet · 1 min',base:60000,inc:0},
+ '3+2':{name:'Blitz · 3 + 2',base:180000,inc:2000},
+ '5+0':{name:'Blitz · 5 min',base:300000,inc:0},
+ '10+0':{name:'Rapid · 10 min',base:600000,inc:0},
+ '15+10':{name:'Rapid · 15 + 10',base:900000,inc:10000},
+ '30+0':{name:'Classical · 30 min',base:1800000,inc:0}
+};
+const validControl=t=>typeof t==='string'&&Object.hasOwn(controls,t);
+const modeName=t=>controls[validControl(t)?t:'0'].name;
+function clockAt(g,now){const c=g.clocks.slice();if(g.status==='active'&&g.tc!=='0')c[g.position.s.turn==='w'?0:1]=Math.max(0,c[g.position.s.turn==='w'?0:1]-Math.max(0,now-g.at));return c}
+function flagResult(turn){return (turn==='w'?'Black':'White')+' wins on time'}
 const handleOK=s=>typeof s==='string'&&/^[a-z0-9_]{3,20}$/.test(s);
 const encode=m=>alphabet[m.f]+alphabet[m.t]+'0qrbn'['0qrbn'.indexOf(m.promote||'0')];
 function replay(h){
@@ -89,31 +102,43 @@ function replay(h){
 }
 function parse(text){
  if(typeof text!=='string'||!text.startsWith(PREFIX)||text.length>2000)return null;
- try{const e=JSON.parse(text.slice(PREFIX.length));return e&&typeof e.id==='string'&&/^[a-f0-9-]{36}$/.test(e.id)&&typeof e.w==='string'&&typeof e.b==='string'&&e.w!==e.b&&handleOK(e.wn)&&handleOK(e.bn)&&['invite','accept','decline','move','resign','cancel'].includes(e.t)&&typeof e.h==='string'?e:null}catch{return null}
+ try{const e=JSON.parse(text.slice(PREFIX.length));return e&&typeof e.id==='string'&&/^[a-f0-9-]{36}$/.test(e.id)&&typeof e.w==='string'&&typeof e.b==='string'&&e.w!==e.b&&handleOK(e.wn)&&handleOK(e.bn)&&['invite','accept','decline','move','resign','cancel','timeout'].includes(e.t)&&typeof e.h==='string'&&(e.tc===undefined||validControl(e.tc))?e:null}catch{return null}
 }
 function fold(games,e,sender,members,room,at){
- if(!e||![e.w,e.b].includes(sender)||[e.w,e.b].sort().join('~')!==members.slice().sort().join('~'))return;
- const old=games.get(e.id);
- if(old&&(old.w!==e.w||old.b!==e.b||old.wn!==e.wn||old.bn!==e.bn||old.room!==room||['done','declined','cancelled'].includes(old.status)))return;
- let status,reason='',position;
- if(e.t==='invite'){if(old||sender!==e.w||e.h!=='')return;status='pending'}
+ if(!e||![e.w,e.b].includes(sender)||[e.w,e.b].sort().join('~')!==members.slice().sort().join('~')||!Number.isFinite(at)||at<=0)return;
+ const tc=e.tc===undefined?'0':e.tc;if(!validControl(tc))return;
+ const mode=controls[tc],old=games.get(e.id);
+ if(old&&(old.w!==e.w||old.b!==e.b||old.wn!==e.wn||old.bn!==e.bn||old.room!==room||old.tc!==tc||at<old.at||['done','declined','cancelled'].includes(old.status)))return;
+ let status,reason='',position,h=e.h,clocks=[mode.base,mode.base];
+ if(e.t==='invite'){if(old||sender!==e.w||h!=='')return;status='pending'}
  else if(e.t==='accept'||e.t==='decline'||e.t==='cancel'){
-  if(sender!==(e.t==='cancel'?e.w:e.b)||e.h!==''||(old&&old.status!=='pending'))return;
+  if(sender!==(e.t==='cancel'?e.w:e.b)||h!==''||(old&&old.status!=='pending'))return;
   status=e.t==='accept'?'active':e.t==='decline'?'declined':'cancelled';
  }else{
-  if(old&&old.status!=='active')return;
-  if(e.t==='move'){
-   if(!e.h.length||sender!==(e.h.length/3%2===1?e.w:e.b)||old&&(e.h.length!==old.h.length+3||!e.h.startsWith(old.h)))return;
-   position=replay(e.h);if(!position)return;
-   reason=position.reason;status=reason?'done':'active';
-  }else{
-   if(old&&e.h!==old.h)return;
-   position=replay(e.h);if(!position||position.reason)return;
-   status='done';reason=(sender===e.w?'Black':'White')+' wins by resignation';
+  if(!['move','resign','timeout'].includes(e.t)||old&&old.status!=='active')return;
+  const isMove=e.t==='move',beforeH=isMove?h.slice(0,-3):h;
+  if(isMove&&(!h.length||sender!==(h.length/3%2===1?e.w:e.b)))return;
+  if(old&&beforeH!==old.h)return;
+  const before=old?.position||replay(beforeH);if(!before||before.reason)return;
+  const after=isMove?replay(h):before;if(!after)return;
+  const turn=before.s.turn,i=turn==='w'?0:1;
+  if(tc!=='0'){
+   // Carry the prior server-timestamped clock checkpoint so truncated room histories can resume.
+   if(!Array.isArray(e.c)||e.c.length!==2||!e.c.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=mode.base+limit*mode.inc)||!Number.isFinite(e.a)||e.a<=0||e.a>at)return;
+   if(old&&(e.a!==old.at||e.c.some((n,j)=>n!==old.clocks[j])))return;
+   clocks=e.c.slice();clocks[i]=Math.max(0,clocks[i]-Math.max(0,Math.round(at-e.a)));
+   if(clocks[i]===0){status='done';reason=flagResult(turn);h=beforeH;position=before}
+   else if(e.t==='timeout')return;
+   else if(isMove)clocks[i]+=mode.inc;
+  }else if(e.t==='timeout')return;
+  if(!status){
+   position=after;
+   if(isMove){reason=after.reason;status=reason?'done':'active'}
+   else{status='done';reason=(sender===e.w?'Black':'White')+' wins by resignation'}
   }
  }
- position=position||replay(e.h);if(!position)return;
- games.set(e.id,{id:e.id,w:e.w,b:e.b,wn:e.wn,bn:e.bn,h:e.h,status,reason,position,room,at});
+ position=position||replay(h);if(!position)return;
+ games.set(e.id,{id:e.id,w:e.w,b:e.b,wn:e.wn,bn:e.bn,h,status,reason,position,room,at,tc,clocks});
 }
 </script><script type="module">
 const $=id=>document.getElementById(id),glyph={p:'♟',r:'♜',n:'♞',b:'♝',q:'♛',k:'♚'};
@@ -127,11 +152,11 @@ function profile(uid,name){let w=0,l=0,d=0;const known=[...games.values()].filte
 }
 $('closeProfile').onclick=()=>$('profile').close();$('myStats').onclick=()=>profile(user.uid,myName);
 function render(){
- $('send').disabled=!ready||busy;$('opponent').disabled=!ready||busy;$('myStats').disabled=!ready;
+ $('send').disabled=!ready||busy;$('timeControl').disabled=!ready||busy;$('opponent').disabled=!ready||busy;$('myStats').disabled=!ready;
  const list=$('games');list.replaceChildren();
  const sorted=[...games.values()].sort((a,b)=>(b.status==='pending')-(a.status==='pending')||b.at-a.at);
  for(const g of sorted){const mine=g.w===user?.uid,other=mine?g.b:g.w,name=mine?g.bn:g.wn;
- const row=document.createElement('div');row.className='match';const info=document.createElement('div');info.className='match-info';info.append(playerButton(name,other));const p=document.createElement('p');p.textContent=g.status==='pending'?(mine?'Challenge sent':'Incoming challenge'):g.status==='active'?(g.position.s.turn===(mine?'w':'b')?'Your turn':'Opponent’s turn'):g.reason||g.status;info.append(p);row.append(info);
+ const row=document.createElement('div');row.className='match';const info=document.createElement('div');info.className='match-info';info.append(playerButton(name,other));const p=document.createElement('p');p.textContent=g.status==='pending'?(mine?'Challenge sent':'Incoming challenge'):g.status==='active'?(g.position.s.turn===(mine?'w':'b')?'Your turn':'Opponent’s turn'):g.reason||g.status;const mode=document.createElement('p');mode.textContent=modeName(g.tc);info.append(mode,p);row.append(info);
  if(g.status==='pending'){if(mine)row.append(button('Cancel',()=>action(g,'cancel')));else row.append(button('Accept',()=>action(g,'accept'),true),button('Decline',()=>action(g,'decline')))}else if(g.status==='active'||g.status==='done')row.append(button(active===g.id?'Viewing':'Open',()=>{active=g.id;selected=-1;render()},g.status==='active'));
  list.append(row)}
  if(!sorted.length){const p=document.createElement('p');p.className='muted';p.textContent=ready?'No recent games. Send a challenge!':'Sign in to view your games.';list.append(p)}
@@ -146,27 +171,32 @@ function render(){
  cell.onclick=()=>pick(i);board.append(cell)}
  const white=g?.wn,black=g?.bn;for(const [pos,color] of [['top',opp(mine)],['bottom',mine]]){const b=$(pos+'Name'),name=color==='w'?white:black,uid=color==='w'?g?.w:g?.b;b.textContent=name?'@'+name:pos==='top'?'Opponent':'You';b.disabled=!name;b.onclick=()=>profile(uid,name);$(pos+'Avatar').textContent=color==='w'?'♔':'♚';$(pos+'Color').textContent=color==='w'?'White':'Black'}
  $('gameStatus').textContent=!g?'Choose or accept a challenge to play.':g.reason||(!rooms.get(g.room)?.synced?'Reconnecting…':g.status==='active'?(s.turn===mine?'Your turn':'Opponent’s turn')+(check(s)?' · Check!':''):g.status);
+ if(g)$('gameStatus').textContent+=' · '+modeName(g.tc);
+ updateClocks();
  $('history').textContent=g?.position.moves.map((m,i)=>(i%2===0?(i/2+1)+'. ':'')+m+(i%2===1?'\n':'   ')).join('')||'No moves yet.';
  $('resign').disabled=!g||g.status!=='active'||busy||!ready||!rooms.get(g.room)?.synced;
 }
+function updateClocks(){const g=games.get(active),mine=g?.b===user?.uid?'b':'w';const c=g&&g.tc!=='0'?clockAt(g,Date.now()):null;const fmt=n=>{const sec=Math.ceil(n/1000);return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')};for(const [pos,color] of [['top',opp(mine)],['bottom',mine]]){$(pos+'Clock').textContent=c?fmt(c[color==='w'?0:1]):'—';$(pos+'Clock').style.color=c&&c[color==='w'?0:1]<10000?'#ff9f92':''}const expired=!!(c&&g.status==='active'&&c[g.position.s.turn==='w'?0:1]===0);$('claim').hidden=!expired;$('claim').disabled=busy||!ready||!rooms.get(g?.room)?.synced;}
+setInterval(updateClocks,250);
+$('claim').onclick=()=>{const g=games.get(active);if(g)action(g,'timeout')};
 async function pick(i){const g=games.get(active);if(!g||g.status!=='active'||busy||!ready||!rooms.get(g.room)?.synced)return;const s=g.position.s,mine=g.w===user.uid?'w':'b';if(s.turn!==mine)return;
  const possible=selected>=0?legal(s).filter(m=>m.f===selected&&m.t===i):[];if(possible.length){let m=possible[0];if(possible.length>1){const choice=prompt('Promote to queen, rook, bishop or knight? (q/r/b/n)','q');m=possible.find(a=>a.promote===choice?.toLowerCase());if(!m)return}selected=-1;await action(g,'move',g.h+encode(m));return}
  selected=s.b[i]&&side(s.b[i])===mine?i:-1;render()}
 $('resign').onclick=()=>{const g=games.get(active);if(g&&confirm('Resign this game?'))action(g,'resign')};
-function event(g,t,h=g.h){return {id:g.id,w:g.w,b:g.b,wn:g.wn,bn:g.bn,t,h}}
+function event(g,t,h=g.h){return {id:g.id,w:g.w,b:g.b,wn:g.wn,bn:g.bn,t,h,tc:g.tc,...(g.tc!=='0'&&['move','timeout','resign'].includes(t)?{c:g.clocks,a:g.at}:{})}}
 async function write(room,e,uid){if(user?.uid!==uid)throw Error('Your account changed. Sign in again.');const text=PREFIX+JSON.stringify(e);if(text.length>2000)throw Error('Game move limit reached.');await F.addDoc(F.collection(db,'friendRooms',room,'messages'),{sender:uid,text,createdAt:F.serverTimestamp()})}
-async function action(g,t,h=g.h){if(busy||!ready||!user||!rooms.get(g.room)?.synced)return;const token=generation;busy=true;render();try{await write(g.room,event(g,t,h),user.uid);if(token!==generation)return;if(t==='accept')active=g.id;msg(t==='move'?'Move sent.':'Game updated.')}catch(e){if(token===generation)msg('Could not update game: '+e.message)}finally{if(token===generation){busy=false;render()}}}
+async function action(g,t,h=g.h){if(busy||!ready||!user||!rooms.get(g.room)?.synced)return;const token=generation;busy=true;render();try{await write(g.room,event(g,t,h),user.uid);if(token!==generation)return;if(t==='accept')active=g.id;msg(t==='move'?'Move sent.':t==='timeout'?'Time claim sent; the recorded clock determines the result.':'Game updated.')}catch(e){if(token===generation)msg('Could not update game: '+e.message)}finally{if(token===generation){busy=false;render()}}}
 $('challenge').onsubmit=async e=>{e.preventDefault();if(!ready||busy)return;const name=$('opponent').value.trim().replace(/^@/,'').toLowerCase();if(!handleOK(name)||name===myName){msg('Enter another player’s valid Mango ID.');return}
- const token=generation,uid=user.uid;busy=true;render();try{const record=await F.getDoc(F.doc(db,'usernames',name));if(!record.exists())throw Error('Mango ID not found.');const other=record.data().uid;if(typeof other!=='string'||other===uid)throw Error('Enter another player’s ID.');
+ const tc=$('timeControl').value;if(!validControl(tc))return;const token=generation,uid=user.uid;busy=true;render();try{const record=await F.getDoc(F.doc(db,'usernames',name));if(!record.exists())throw Error('Mango ID not found.');const other=record.data().uid;if(typeof other!=='string'||other===uid)throw Error('Enter another player’s ID.');
  if(token!==generation)return;const members=[uid,other].sort(),room=members.join('~');try{await F.setDoc(F.doc(db,'friendRooms',room),{members})}catch(e){if(e.code!=='permission-denied')throw e}
  if(token!==generation)return;try{localStorage.setItem('mango-friend-name-'+other,name)}catch{}
- await write(room,{id:crypto.randomUUID(),w:uid,b:other,wn:myName,bn:name,t:'invite',h:''},uid);
- if(token===generation){$('opponent').value='';msg('Challenge sent to @'+name+'!')}
+ await write(room,{id:crypto.randomUUID(),w:uid,b:other,wn:myName,bn:name,t:'invite',h:'',tc},uid);
+ if(token===generation){$('opponent').value='';msg('Challenge sent to @'+name+' · '+modeName(tc)+'!')}
  }catch(e){if(token===generation)msg('Could not challenge player: '+e.message)}finally{if(token===generation){busy=false;render()}}};
 function rebuild(){games=new Map();for(const r of rooms.values())for(const [id,g] of r.games)games.set(id,g);if(!active||!games.has(active))active=[...games.values()].find(g=>g.status==='active')?.id||null;render()}
 function watchRoom(id,members,token){const r={games:new Map(),synced:false,stop:null};rooms.set(id,r);r.stop=F.onSnapshot(F.query(F.collection(db,'friendRooms',id,'messages'),F.orderBy('createdAt','desc'),F.limit(100)),{includeMetadataChanges:true},snapshot=>{
  if(token!==generation||rooms.get(id)!==r)return;r.synced=!snapshot.metadata.fromCache;if(!r.synced){render();return}errors.delete(id);
- const next=new Map();for(const d of snapshot.docs.slice().reverse()){const v=d.data();if(d.metadata.hasPendingWrites)continue;const e=parse(v.text);if(e)fold(next,e,v.sender,members,id,v.createdAt?.toMillis?.()||0)}
+ const next=new Map();for(const d of snapshot.docs.slice().reverse()){const v=d.data();if(d.metadata.hasPendingWrites)continue;const e=parse(v.text);if(e)fold(next,e,v.sender,members,id,Math.round(v.createdAt?.toMillis?.()||0))}
  r.games=next;rebuild();
  },()=>{if(token!==generation)return;r.synced=false;errors.add(id);render()})}
 function reset(){generation++;roomStop?.();roomStop=null;for(const r of rooms.values())r.stop?.();rooms.clear();games.clear();errors.clear();ready=false;busy=false;active=null;selected=-1;myName='';if($('profile').open)$('profile').close();msg('');render()}
