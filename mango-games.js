@@ -32,6 +32,7 @@
     <h1>🎮 Mango Games</h1>
     <p class="muted">Choose a game. These games are best played on a computer with a keyboard and mouse.</p>
     <div class="mango-game-grid">
+      <article class="mango-game-card"><div class="mango-game-art" style="background:linear-gradient(135deg,#edcf9c,#795038);color:#2d241b" aria-hidden="true">♞</div><h2>Mango Chess</h2><p>Play a friend on the same device or challenge the computer at three difficulty levels. Tap pieces to move.</p><button id="playMangoChess" class="primary">▶ Play Chess</button><p class="small">Original game · Computer or local two-player</p></article>
       <article class="mango-game-card"><div class="mango-game-art" aria-hidden="true">🏹</div><h2>Ragdoll Archers (Original)</h2><p>Aim your bow, battle enemies, and try local two-player modes.</p><button id="playRealArchers" class="primary">▶ Play Ragdoll Archers</button></article>
       <article class="mango-game-card"><div class="mango-game-art" aria-hidden="true">🕷️</div><h2>Stickman Hook</h2><p>Swing from hook to hook and reach the finish!</p><button id="playStickmanHook" class="primary">▶ Play Stickman Hook</button></article>
       <article class="mango-game-card"><div class="mango-game-art" style="background:linear-gradient(135deg,#f3a649,#3f627d)" aria-hidden="true">🏍️</div><h2>Moto X3M</h2><p>Open your Moto X3M page inside Mango.</p><a href="moto-x3m.html" id="playMoto" class="mango-game-link">🏍️ Play Moto X3M</a></article>
@@ -83,6 +84,10 @@
     $('mangoGameFrame').src = path;
     $('mangoPlayer').scrollIntoView({behavior:'smooth',block:'start'});
   }
+  $('playMangoChess').onclick = () => {
+    play('Mango Chess','./mango-chess.html');
+    $('mangoGameStatus').textContent = 'Play the computer or a friend on the same device. Click or tap a piece, then a highlighted square.';
+  };
   $('playSmashKarts').onclick = event => {event.preventDefault();play('Smash Karts','./smash-karts.html?v=player-3');};
   $('playPaper').onclick = () => play('Paper.io','https://bodhiprotocol.github.io/paper-io/');
   $('playMoto').onclick = event => {event.preventDefault();play('Moto X3M','./moto-x3m.html');};
