@@ -15,7 +15,8 @@ dialog{border:1px solid #65747b;background:#29363d;color:#fff;border-radius:13px
 [hidden]{display:none!important}a{color:var(--gold)}.navlink{display:inline-block;text-decoration:none;border-radius:8px;padding:10px;background:#313e45;font-weight:650}.lobby{padding:16px}.lobby h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted)}.challenge-form{display:flex;flex-wrap:wrap;gap:8px}.challenge-form input{flex:1;min-width:130px;background:#171c20;color:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}#games{display:grid;gap:8px;margin-top:12px}.match{padding:12px;border:1px solid var(--line);border-radius:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.match p{margin:3px 0;font-size:12px;color:var(--muted)}.match-info{flex:1;min-width:100px}.who{border:0;background:none;color:var(--gold);font:inherit;font-weight:700;padding:0;cursor:pointer;text-decoration:underline;text-align:left}.identity .who{font-size:16px}.online-msg{min-height:20px;margin:10px 0;color:var(--gold)}.history{padding:15px;max-height:210px;overflow:auto;white-space:pre-wrap;line-height:1.7}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#2d3a40;border-radius:8px;padding:12px;text-align:center}.stat strong{display:block;font-size:22px}dialog{max-width:90vw;width:360px;color:#fff;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}dialog::backdrop{background:#0009}.topnav{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px}.player .identity{overflow:hidden}.player .who{overflow-wrap:anywhere}.pill{font-size:12px;color:var(--muted)}
 </style></head><body><main><header><div class="logo">♞</div><div><h1>Mango Chess Online</h1><p>Challenge anyone with a Mango ID.</p></div></header><div class="topnav"><a class="navlink" href="./mango-chess.html">← Local / Computer chess</a><a class="navlink" href="./index.html" target="_top">Mango Account</a></div>
 <div class="layout"><section class="board-zone"><div class="player"><div class="avatar" id="topAvatar">♚</div><div class="identity"><button class="who" id="topName" disabled>Opponent</button><div class="pill" id="topColor"></div></div><div class="clock" id="topClock">—</div></div><div class="board-frame"><div class="board" id="board" role="group" aria-label="Online chessboard"></div></div><div class="player"><div class="avatar" id="bottomAvatar">♔</div><div class="identity"><button class="who" id="bottomName" disabled>You</button><div class="pill" id="bottomColor"></div></div><div class="clock" id="bottomClock">—</div></div><div class="panel"><div class="status" id="gameStatus" role="status">Choose or accept a challenge to play.</div><div class="history" id="history">No moves yet.</div><div class="game-buttons"><button class="control" id="resign" disabled>Resign</button><button class="control primary" id="claim" hidden>Claim time result</button></div></div></section>
-<aside class="panel"><div class="panel-title"><strong>Online lobby</strong><span class="tag">Casual</span></div><div class="lobby"><p id="account" class="muted">Connecting to Mango…</p><button id="myStats" class="control" disabled>My chess stats</button><h2 style="margin-top:20px">Challenge a player</h2><form id="challenge" class="challenge-form"><input id="opponent" placeholder="@Mango ID" aria-label="Opponent Mango ID" maxlength="21" required disabled><label style="width:100%;margin-top:4px" for="timeControl">GAME TYPE / TIME CONTROL</label><select id="timeControl" disabled><option value="1+0">Bullet — 1 min</option><option value="3+2">Blitz — 3 min + 2 sec</option><option value="5+0">Blitz — 5 min</option><option value="10+0" selected>Rapid — 10 min</option><option value="15+10">Rapid — 15 min + 10 sec</option><option value="30+0">Classical — 30 min</option><option value="0">Untimed — no clock</option></select><button id="send" class="control primary" disabled>Send challenge</button></form><p class="muted">No extra account needed. @ is optional. Your friend will see the chosen game type before accepting. Timed games are casual. Clocks use server-recorded move times; refresh both devices before playing.</p><div id="message" class="online-msg" role="status"></div><h2>Challenges &amp; games</h2><div id="games"><p class="muted">Sign in to view your games.</p></div></div></aside></div></main>
+<aside class="panel"><div class="panel-title"><strong>Online lobby</strong><span class="tag">Casual</span></div><div class="lobby"><p id="account" class="muted">Connecting to Mango…</p><button id="myStats" class="control" disabled>My chess stats</button> <button id="openChessReset" class="control" style="color:#ff9f92;margin-top:6px" disabled>Reset chess account</button><h2 style="margin-top:20px">Challenge a player</h2><form id="challenge" class="challenge-form"><input id="opponent" placeholder="@Mango ID" aria-label="Opponent Mango ID" maxlength="21" required disabled><label style="width:100%;margin-top:4px" for="timeControl">GAME TYPE / TIME CONTROL</label><select id="timeControl" disabled><option value="1+0">Bullet — 1 min</option><option value="3+2">Blitz — 3 min + 2 sec</option><option value="5+0">Blitz — 5 min</option><option value="10+0" selected>Rapid — 10 min</option><option value="15+10">Rapid — 15 min + 10 sec</option><option value="30+0">Classical — 30 min</option><option value="0">Untimed — no clock</option></select><button id="send" class="control primary" disabled>Send challenge</button></form><p class="muted">No extra account needed. @ is optional. Your friend will see the chosen game type before accepting. Timed games are casual. Clocks use server-recorded move times; refresh both devices before playing.</p><div id="message" class="online-msg" role="status"></div><h2>Challenges &amp; games</h2><div id="games"><p class="muted">Sign in to view your games.</p></div></div></aside></div></main>
+<dialog id="resetChess"><h2>Reset chess account?</h2><p>This resets your recent online chess stats to zero and clears your challenge and game list. Sent challenges are cancelled, incoming challenges are declined, and ongoing games end as resignations.</p><p class="muted">Other players keep their records. Your Mango ID and login stay the same. This reset is saved in your current chess rooms, so it also applies on other devices using the updated game.</p><form id="resetChessForm"><label for="resetChessConfirm">TYPE RESET TO CONFIRM</label><input id="resetChessConfirm" required autocomplete="off" placeholder="RESET" style="width:100%;padding:10px;background:#171c20;color:#fff;border:1px solid #49565e;border-radius:8px;margin-bottom:12px"><button class="control primary" id="confirmChessReset" style="background:#ff9f92;color:#2d1612">Reset chess account</button> <button class="control" type="button" id="cancelChessReset">Cancel</button></form><p id="resetChessStatus" role="status" class="muted"></p></dialog>
 <dialog id="profile"><h2 id="profileTitle">Chess profile</h2><p id="profileScope" class="muted"></p><div class="stats"><div class="stat"><strong id="wins">0</strong>Wins</div><div class="stat"><strong id="losses">0</strong>Losses</div><div class="stat"><strong id="draws">0</strong>Draws</div></div><p id="total" class="muted"></p><button class="control primary" id="profileChallenge">Challenge player</button> <button class="control" id="closeProfile">Close</button></dialog>
 <script>
 
@@ -71,6 +72,7 @@ function search(s,d,a,b,ply){const ms=legal(s);if(!ms.length)return check(s)?-10
 function computer(s,level){let ms=ordered(s,legal(s));if(!ms.length)return null;if(level===1&&Math.random()<.2)return ms[Math.floor(Math.random()*ms.length)];let best=-Infinity,choice=ms[0];for(const m of ms){const v=-search(apply(s,m),Math.max(0,level-1),-Infinity,-best,1)+(level===1?Math.random()*12:0);if(v>best){best=v;choice=m}}return choice}
 function endReason(s,keys,ms=legal(s)){if(!ms.length)return check(s)?(s.turn==='w'?'Black':'White')+' wins by checkmate!':'Draw — stalemate';if(dead(s))return 'Draw — insufficient material';if(s.half>=100)return 'Draw — 50-move rule';if(keys.filter(k=>k===repetitionKey(s)).length>=3)return 'Draw — threefold repetition';return ''}
 
+const RESET_EVENT='[Mango chess reset v1]';
 const PREFIX='[Mango chess v1] ', alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',limit=480;
 const controls={
  '0':{name:'Untimed',base:0,inc:0},
@@ -140,19 +142,34 @@ function fold(games,e,sender,members,room,at){
  position=position||replay(h);if(!position)return;
  games.set(e.id,{id:e.id,w:e.w,b:e.b,wn:e.wn,bn:e.bn,h,status,reason,position,room,at,tc,clocks});
 }
+function foldReset(games,cutoffs,sender,members,at){
+ if(!members.includes(sender)||!Number.isFinite(at)||at<=0)return;
+ cutoffs.set(sender,Math.max(cutoffs.get(sender)||0,at));
+ for(const [id,g] of games){
+  if(![g.w,g.b].includes(sender))continue;
+  if(g.status==='pending'){
+   games.set(id,{...g,status:sender===g.w?'cancelled':'declined',reason:'Challenge closed — player reset chess account',at});
+  }else if(g.status==='active'){
+   games.set(id,{...g,status:'done',reason:(sender===g.w?'Black':'White')+' wins by resignation (account reset)',clocks:clockAt(g,at),at});
+  }
+ }
+}
+function visibleFor(g,uid,cutoffs){return g.at>(cutoffs.get(uid)||0);}
 </script><script type="module">
 const $=id=>document.getElementById(id),glyph={p:'♟',r:'♜',n:'♞',b:'♝',q:'♛',k:'♚'};
-let F,A,db,auth,user=null,myName='',generation=0,roomStop,rooms=new Map(),games=new Map(),active=null,selected=-1,busy=false,ready=false,errors=new Set();
+let F,A,db,auth,user=null,myName='',generation=0,roomStop,rooms=new Map(),games=new Map(),active=null,selected=-1,busy=false,ready=false,errors=new Set(),roomsLoaded=false,allGames=new Map(),resetting=false;
 const msg=t=>$('message').textContent=t;
+const canReset=()=>ready&&!busy&&roomsLoaded&&!errors.size&&[...rooms.values()].every(r=>r.synced);
+function visibleStats(g,uid){return visibleFor(g,uid,rooms.get(g.room)?.cutoffs||new Map())}
 function button(text,fn,primary=false){const b=document.createElement('button');b.className='control'+(primary?' primary':'');b.textContent=text;b.onclick=fn;b.disabled=busy||!ready;return b}
 function playerButton(name,uid){const b=document.createElement('button');b.className='who';b.textContent='@'+name;b.onclick=()=>profile(uid,name);return b}
-function profile(uid,name){let w=0,l=0,d=0;const known=[...games.values()].filter(g=>g.status==='done'&&[g.w,g.b].includes(uid));for(const g of known){if(g.reason.startsWith('Draw'))d++;else if(g.reason.startsWith(uid===g.w?'White':'Black'))w++;else l++}
+function profile(uid,name){let w=0,l=0,d=0;const known=[...allGames.values()].filter(g=>g.status==='done'&&[g.w,g.b].includes(uid)&&visibleStats(g,uid));for(const g of known){if(g.reason.startsWith('Draw'))d++;else if(g.reason.startsWith(uid===g.w?'White':'Black'))w++;else l++}
  $('profileTitle').textContent='@'+name;$('profileScope').textContent=uid===user?.uid?'Your recent completed Mango chess games.':'Recent completed games between you and this player. Other private games are not visible.';$('wins').textContent=w;$('losses').textContent=l;$('draws').textContent=d;$('total').textContent=known.length+' completed game(s) in recent history · Not a global rating';
  $('profileChallenge').hidden=uid===user?.uid;$('profileChallenge').onclick=()=>{$('opponent').value=name;$('profile').close();$('opponent').focus()};if(!$('profile').open)$('profile').showModal();
 }
 $('closeProfile').onclick=()=>$('profile').close();$('myStats').onclick=()=>profile(user.uid,myName);
 function render(){
- $('send').disabled=!ready||busy;$('timeControl').disabled=!ready||busy;$('opponent').disabled=!ready||busy;$('myStats').disabled=!ready;
+ $('send').disabled=!ready||busy;$('timeControl').disabled=!ready||busy;$('opponent').disabled=!ready||busy;$('myStats').disabled=!ready;$('openChessReset').disabled=!canReset();
  const list=$('games');list.replaceChildren();
  const sorted=[...games.values()].sort((a,b)=>(b.status==='pending')-(a.status==='pending')||b.at-a.at);
  for(const g of sorted){const mine=g.w===user?.uid,other=mine?g.b:g.w,name=mine?g.bn:g.wn;
@@ -193,13 +210,42 @@ $('challenge').onsubmit=async e=>{e.preventDefault();if(!ready||busy)return;cons
  await write(room,{id:crypto.randomUUID(),w:uid,b:other,wn:myName,bn:name,t:'invite',h:'',tc},uid);
  if(token===generation){$('opponent').value='';msg('Challenge sent to @'+name+' · '+modeName(tc)+'!')}
  }catch(e){if(token===generation)msg('Could not challenge player: '+e.message)}finally{if(token===generation){busy=false;render()}}};
-function rebuild(){games=new Map();for(const r of rooms.values())for(const [id,g] of r.games)games.set(id,g);if(!active||!games.has(active))active=[...games.values()].find(g=>g.status==='active')?.id||null;render()}
-function watchRoom(id,members,token){const r={games:new Map(),synced:false,stop:null};rooms.set(id,r);r.stop=F.onSnapshot(F.query(F.collection(db,'friendRooms',id,'messages'),F.orderBy('createdAt','desc'),F.limit(100)),{includeMetadataChanges:true},snapshot=>{
+$('openChessReset').onclick=()=>{if(!canReset())return;$('resetChessConfirm').value='';$('resetChessStatus').textContent='';$('resetChess').showModal()};
+$('cancelChessReset').onclick=()=>{if(!resetting)$('resetChess').close()};
+$('resetChess').addEventListener('cancel',e=>{if(resetting)e.preventDefault()});
+$('resetChessForm').onsubmit=async e=>{
+ e.preventDefault();if(!canReset()){$('resetChessStatus').textContent='Wait until all chess rooms are connected.';return}
+ if($('resetChessConfirm').value.trim()!=='RESET'){$('resetChessStatus').textContent='Type RESET exactly.';return}
+ const uid=user.uid,token=generation,targets=[...rooms.entries()].filter(([id,r])=>r.games.size>0).map(([id])=>id);
+ resetting=true;busy=true;$('confirmChessReset').disabled=true;$('cancelChessReset').disabled=true;$('resetChessConfirm').disabled=true;render();
+ let count=0;
+ try{
+  for(const id of targets){
+   if(token!==generation||auth.currentUser?.uid!==uid)throw Error('Your account changed.');
+   $('resetChessStatus').textContent='Resetting chess rooms '+(count+1)+' of '+targets.length+'…';
+   await F.addDoc(F.collection(db,'friendRooms',id,'messages'),{sender:uid,text:RESET_EVENT,createdAt:F.serverTimestamp()});
+   count++;
+  }
+  if(token!==generation)return;
+  active=null;selected=-1;$('opponent').value='';$('timeControl').value='10+0';$('resetChess').close();msg('Chess account reset. Your stats and challenge list will refresh as the reset synchronizes.');
+ }catch(err){if(token===generation)$('resetChessStatus').textContent=(count?'Reset partly completed. Retry to finish. ':'Reset failed. ')+err.message}
+ finally{
+  if(token===generation){resetting=false;busy=false;$('confirmChessReset').disabled=false;$('cancelChessReset').disabled=false;$('resetChessConfirm').disabled=false;rebuild()}
+ }
+};
+function rebuild(){games=new Map();allGames=new Map();for(const r of rooms.values())for(const [id,g] of r.games){allGames.set(id,g);if(visibleFor(g,user?.uid,r.cutoffs))games.set(id,g)}if(!active||!games.has(active))active=[...games.values()].find(g=>g.status==='active')?.id||null;render()}
+function watchRoom(id,members,token){const r={games:new Map(),cutoffs:new Map(),synced:false,stop:null};rooms.set(id,r);r.stop=F.onSnapshot(F.query(F.collection(db,'friendRooms',id,'messages'),F.orderBy('createdAt','desc'),F.limit(100)),{includeMetadataChanges:true},snapshot=>{
  if(token!==generation||rooms.get(id)!==r)return;r.synced=!snapshot.metadata.fromCache;if(!r.synced){render();return}errors.delete(id);
- const next=new Map();for(const d of snapshot.docs.slice().reverse()){const v=d.data();if(d.metadata.hasPendingWrites)continue;const e=parse(v.text);if(e)fold(next,e,v.sender,members,id,Math.round(v.createdAt?.toMillis?.()||0))}
- r.games=next;rebuild();
+ const next=new Map(),cutoffs=new Map();for(const d of snapshot.docs.slice().reverse()){const v=d.data();if(d.metadata.hasPendingWrites)continue;const at=Math.round(v.createdAt?.toMillis?.()||0);
+ if(v.text===RESET_EVENT){foldReset(next,cutoffs,v.sender,members,at);continue}
+ const e=parse(v.text);if(e){
+  // A stale client cannot restart a pre-reset game with a lone move/accept.
+  if(cutoffs.size&&!next.has(e.id)&&e.t!=='invite')continue;
+  fold(next,e,v.sender,members,id,at);
+ }}
+ r.games=next;r.cutoffs=cutoffs;rebuild();
  },()=>{if(token!==generation)return;r.synced=false;errors.add(id);render()})}
-function reset(){generation++;roomStop?.();roomStop=null;for(const r of rooms.values())r.stop?.();rooms.clear();games.clear();errors.clear();ready=false;busy=false;active=null;selected=-1;myName='';if($('profile').open)$('profile').close();msg('');render()}
+function reset(){generation++;roomStop?.();roomStop=null;for(const r of rooms.values())r.stop?.();rooms.clear();games.clear();errors.clear();ready=false;busy=false;roomsLoaded=false;resetting=false;allGames.clear();active=null;selected=-1;myName='';if($('resetChess').open)$('resetChess').close();$('confirmChessReset').disabled=false;$('cancelChessReset').disabled=false;$('resetChessConfirm').disabled=false;if($('profile').open)$('profile').close();msg('');render()}
 render();
 try{
  const [appSDK,authSDK,fsSDK]=await Promise.all([import('https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js'),import('https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js')]);A=authSDK;F=fsSDK;
@@ -215,7 +261,7 @@ try{
  try{const p=await F.getDoc(F.doc(db,'userProfiles',u.uid)),name=p.data()?.username;if(token!==generation)return;if(!handleOK(name)){ $('account').textContent='Choose your Mango ID in Account first.';return}
  const entry=await F.getDoc(F.doc(db,'usernames',name));if(token!==generation)return;if(entry.data()?.uid!==u.uid){$('account').textContent='Choose your Mango ID in Account first.';return}
  myName=name;ready=true;$('account').textContent='Playing as @'+name;render();
- roomStop=F.onSnapshot(F.query(F.collection(db,'friendRooms'),F.where('members','array-contains',u.uid)),snap=>{if(token!==generation)return;const ids=new Set();for(const d of snap.docs){const members=d.data().members;if(!Array.isArray(members)||members.length!==2||!members.includes(u.uid))continue;ids.add(d.id);if(!rooms.has(d.id))watchRoom(d.id,members,token)}for(const [id,r] of rooms)if(!ids.has(id)){r.stop?.();rooms.delete(id);errors.delete(id)}rebuild()},e=>{if(token===generation)msg('Could not load challenges: '+e.message)});
+ roomStop=F.onSnapshot(F.query(F.collection(db,'friendRooms'),F.where('members','array-contains',u.uid)),{includeMetadataChanges:true},snap=>{if(token!==generation)return;roomsLoaded=!snap.metadata.fromCache;if(!roomsLoaded){render();return}const ids=new Set();for(const d of snap.docs){const members=d.data().members;if(!Array.isArray(members)||members.length!==2||!members.includes(u.uid))continue;ids.add(d.id);if(!rooms.has(d.id))watchRoom(d.id,members,token)}for(const [id,r] of rooms)if(!ids.has(id)){r.stop?.();rooms.delete(id);errors.delete(id)}rebuild()},e=>{if(token===generation){roomsLoaded=false;msg('Could not load challenges: '+e.message);render()}});
  }catch(e){if(token===generation)$('account').textContent='Could not load Mango account: '+e.message}});
 }catch(e){$('account').textContent='Could not connect to Mango. Refresh to try again.'}
 </script></body></html>
