@@ -619,6 +619,7 @@ label input,label select{width:100%}
 
     <div class="actions">
       <button id="logout">Sign out</button>
+      <button id="openResetAccount">Reset account</button>
       <button id="openDelete" class="danger">Delete account</button>
     </div>
   </div>
@@ -658,6 +659,30 @@ label input,label select{width:100%}
   </form>
 
   <p id="suggestStatus" class="status" role="status"></p>
+</dialog>
+
+<dialog id="resetAccountDialog" aria-labelledby="resetAccountHeading">
+  <h2 id="resetAccountHeading">Reset your Mango account</h2>
+  <p id="resetAccountIdentity" class="small"></p>
+  <p class="small">Start fresh with your personal settings. Your email, password and Mango ID stay the same. All four AI assistants’ chats and notification history for your account in this browser will be cleared, and your first name, city and school will be set to the details you enter below.</p>
+  <p class="small">Shared friend and school messages, chess games, submitted suggestions and copies on other devices are not deleted. This does not delete your account.</p>
+  <form id="resetAccountForm" class="stack">
+    <label>Real first name
+      <input id="resetAccountFirstName" maxlength="40" autocomplete="given-name" required placeholder="Enter your first name">
+    </label>
+    <div id="resetAccountLocation" class="stack"></div>
+    <label>Confirm your password
+      <input id="resetAccountPassword" type="password" autocomplete="current-password" required>
+    </label>
+    <label>Type RESET to confirm
+      <input id="resetAccountConfirm" autocomplete="off" required>
+    </label>
+    <div class="actions">
+      <button id="resetAccountSubmit" class="danger">Reset my account</button>
+      <button id="resetAccountCancel" type="button">Cancel</button>
+    </div>
+  </form>
+  <p id="resetAccountStatus" class="status" role="status"></p>
 </dialog>
 
 <dialog id="deleteDialog" aria-labelledby="deleteHeading">
@@ -1157,6 +1182,9 @@ function controls() {
     schoolSending || suggestSending || deleting
   );
 
+  set("openResetAccount", !ready || !myName || accountBusy || thinking || loading ||
+    friendSending || schoolSending || suggestSending || opening);
+
   ["submitAccount", "switchMode", "reset", "saveProfile", "saveRealName"].forEach(id => {
     set(id, accountBusy || !auth || deleting);
   });
@@ -1219,6 +1247,7 @@ function locationFields(target, prefix) {
 
 locationFields("signupLocation", "signup");
 locationFields("profileLocation", "profile");
+locationFields("resetAccountLocation", "resetAccount");
 
 function requiredFields() {
   for (const prefix of ["signup", "profile"]) {
@@ -2560,6 +2589,125 @@ $("logout").onclick = () => {
     await A.signOut(auth);
     $("accountStatus").textContent = "You are signed out.";
   });
+};
+
+// Reset personal account settings without deleting the login or shared records.
+let resetAccountBusy = false;
+let resetAccountUid = null;
+let resetAccountName = null;
+const resetAccountFields = [
+  "resetAccountSubmit", "resetAccountCancel", "resetAccountFirstName",
+  "resetAccountCity", "resetAccountOtherCity", "resetAccountSchool",
+  "resetAccountOtherSchool", "resetAccountPassword", "resetAccountConfirm"
+];
+$("openResetAccount").onclick = () => {
+  if (!me || !myName || accountBusy || thinking || loading || opening ||
+      friendSending || schoolSending || suggestSending || deleting) return;
+  resetAccountUid = me.uid;
+  resetAccountName = myName;
+  $("resetAccountForm").reset();
+  fillLocations("resetAccount", {});
+  $("resetAccountIdentity").textContent = "Reset settings for @" + myName;
+  $("resetAccountStatus").textContent = "";
+  $("resetAccountDialog").showModal();
+};
+$("resetAccountCancel").onclick = () => {
+  if (!resetAccountBusy) $("resetAccountDialog").close();
+};
+$("resetAccountDialog").addEventListener("cancel", event => {
+  if (resetAccountBusy) event.preventDefault();
+});
+$("resetAccountDialog").addEventListener("close", () => {
+  $("resetAccountPassword").value = "";
+  $("resetAccountConfirm").value = "";
+  resetAccountUid = null;
+  resetAccountName = null;
+});
+$("resetAccountForm").onsubmit = async event => {
+  event.preventDefault();
+  if (resetAccountBusy || accountBusy || deleting || thinking || loading || opening ||
+      friendSending || schoolSending || suggestSending) return;
+  const user = auth?.currentUser;
+  const uid = resetAccountUid, name = resetAccountName;
+  if (!user || !uid || user.uid !== uid || me?.uid !== uid || myName !== name) {
+    $("resetAccountStatus").textContent = "Your account changed. Close this window and try again.";
+    return;
+  }
+  if ($("resetAccountConfirm").value.trim() !== "RESET") {
+    $("resetAccountStatus").textContent = "Type RESET exactly.";
+    return;
+  }
+  const firstName = cleanRealName($("resetAccountFirstName").value);
+  const {city, school} = locations("resetAccount");
+  if (!validRealName(firstName) || !city || !school || city.length > 100 || school.length > 100) {
+    $("resetAccountStatus").textContent = "Enter your first name, city and school.";
+    return;
+  }
+  const password = $("resetAccountPassword").value;
+  const checkAccount = () => {
+    if (auth.currentUser?.uid !== uid || me?.uid !== uid) throw Error("Your account changed. Please try again.");
+  };
+  resetAccountBusy = true;
+  accountBusy = true;
+  resetAccountFields.forEach(id => $(id).disabled = true);
+  controls();
+  let profileSaved = false, firstNameSaved = false, localCleared = false;
+  try {
+    $("resetAccountStatus").textContent = "Checking your password…";
+    await A.reauthenticateWithCredential(user, A.EmailAuthProvider.credential(user.email, password));
+    $("resetAccountPassword").value = "";
+    checkAccount();
+    $("resetAccountStatus").textContent = "Updating your personal profile…";
+    await saveProfile(uid, name, city, school);
+    profileSaved = true;
+    checkAccount();
+    await saveRealName(user, firstName);
+    firstNameSaved = true;
+    checkAccount();
+
+    // Clear only keys belonging to this account, never other users' histories.
+    $("resetAccountStatus").textContent = "Clearing your local AI chats and notifications…";
+    for (const id of Object.keys(assistants)) localStorage.removeItem(chatKey(id));
+    if (localStorage.getItem("mango-old-chats-imported-by") === uid) {
+      localStorage.removeItem("mango-chats-v1");
+      localStorage.removeItem("mango-old-chats-imported-by");
+    }
+    localStorage.removeItem(noticeKey(uid));
+    localCleared = true;
+
+    resetNotices(uid);
+    activeAssistant = "mango";
+    readChats();
+    $("aiInput").value = "";
+    renderAssistantChoice();
+    renderAI();
+    renderAIList();
+    watchFriends();
+    showTab("home");
+    syncSchoolNotices(school);
+    $("resetAccountDialog").close();
+    $("accountStatus").textContent = "Your Mango account settings have been reset. Your login and Mango ID are unchanged.";
+  } catch (error) {
+    $("resetAccountPassword").value = "";
+    const partial = profileSaved || firstNameSaved || localCleared;
+    // Some local data might have been cleared before a storage error. Refresh in-memory views.
+    if (me?.uid === uid && firstNameSaved) {
+      readChats();
+      renderAI();
+      renderAIList();
+      resetNotices(uid);
+      watchFriends();
+      syncSchoolNotices(school);
+    }
+    $("resetAccountStatus").textContent = (partial
+      ? "Reset incomplete; some settings may already be changed. "
+      : "Could not reset account: ") + authError(error);
+  } finally {
+    resetAccountBusy = false;
+    accountBusy = false;
+    resetAccountFields.forEach(id => $(id).disabled = false);
+    controls();
+  }
 };
 
 // Account deletion.
