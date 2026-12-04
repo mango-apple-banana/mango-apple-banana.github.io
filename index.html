@@ -172,6 +172,7 @@ aside h2{margin:0;font-size:16px}
   border-radius:22px;
 }
 .name{color:#aaa;font-size:12px;margin-bottom:5px}
+.chat-meta{display:flex;gap:5px 12px;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin-top:5px;font-size:11px;line-height:1.4;color:#b5b5b5;font-variant-numeric:tabular-nums}.chat-meta .seen{color:#a7d9c6}.chat-meta .unseen{color:#b5b5b5}.chat-meta time{white-space:normal}
 .text{white-space:pre-wrap;font-size:15px}
 .composer{
   display:flex;
@@ -493,6 +494,7 @@ label input,label select{width:100%}
 
     <div id="friendMessages" class="messages" role="log"
       aria-label="Friend conversation" aria-live="polite"></div>
+    <p class="small">Messages show local sent times. Seen receipts appear when a message is visible in your friend’s open chat.</p>
 
     <form id="friendForm" class="composer">
       <input id="friendInput" placeholder="Message your friend…"
@@ -515,6 +517,7 @@ label input,label select{width:100%}
 
     <div id="schoolMessages" class="messages" role="log"
       aria-label="School conversation" aria-live="polite"></div>
+    <p class="small">Messages show local sent times. Your visible messages send seen receipts; senders see the reader count and latest seen time.</p>
 
     <p id="schoolNameNotice" class="school-name-notice">
       New messages show your first name and username to everyone in this school group. School membership is not verified.
@@ -753,6 +756,8 @@ let schoolSending = false;
 let stopSchool = null;
 
 let suggestSending = false;
+const readViews = { friend: null, school: null };
+const readTimers = { friend: null, school: null };
 
 // Notifications use the existing, authorized message collections.
 let noticeState = null;
@@ -839,6 +844,8 @@ function markNoticeChannel(kind, id) {
 }
 
 function markVisibleNotices() {
+  scheduleSeen("friend");
+  scheduleSeen("school");
   if (noticeIsVisible("friend", room)) markNoticeChannel("friend", room);
   if (noticeIsVisible("school", schoolRoom)) markNoticeChannel("school", schoolRoom);
 }
@@ -943,6 +950,7 @@ function watchNoticeRoom(kind, id, label, other = null) {
         if (at === latestAt) latestIds.add(doc.id);
         if (at < oldAt || (at === oldAt && oldIds.has(doc.id))) continue;
         if (m.sender === uid || noticeIsVisible(kind, id)) continue;
+        if (parseReadReceipt(m.text)) continue;
         const chess = kind === "friend" ? chessNotice(m.text, m.sender) : null;
         if (chess === "") continue;
         const n = {
@@ -1119,6 +1127,125 @@ function welcome(id, title, text) {
   d.append(h, p);
   $(id).replaceChildren(d);
 }
+
+// Receipt records use the existing authorized message schema. They are never chat bubbles.
+const READ_PREFIX = "[Mango read v1] ";
+function parseReadReceipt(value) {
+  if (typeof value !== "string" || !value.startsWith(READ_PREFIX) || value.length > 2000) return null;
+  try {
+    const ids = JSON.parse(value.slice(READ_PREFIX.length));
+    return Array.isArray(ids) && ids.length >= 1 && ids.length <= 50 &&
+      ids.every(id => typeof id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(id))
+      ? [...new Set(ids)] : null;
+  } catch { return null; }
+}
+function collectReceipts(docs) {
+  const receipts = new Map();
+  for (const doc of docs) {
+    if (doc.metadata.hasPendingWrites) continue;
+    const m = doc.data(), ids = parseReadReceipt(m.text), at = m.createdAt?.toMillis?.();
+    if (!ids || typeof m.sender !== "string" || !Number.isFinite(at)) continue;
+    for (const id of ids) {
+      if (!receipts.has(id)) receipts.set(id, new Map());
+      const byReader = receipts.get(id), old = byReader.get(m.sender);
+      if (old === undefined || at < old) byReader.set(m.sender, at);
+    }
+  }
+  return receipts;
+}
+function formatChatTime(at) {
+  if (!Number.isFinite(at)) return "Time unavailable";
+  const date = new Date(at);
+  if (Number.isNaN(date.valueOf())) return "Time unavailable";
+  return date.toLocaleString(undefined, {year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+}
+function addChatTime(parent, at, prefix = "") {
+  const time = document.createElement("time");
+  time.textContent = prefix + formatChatTime(at);
+  if (Number.isFinite(at) && !Number.isNaN(new Date(at).valueOf())) {
+    time.dateTime = new Date(at).toISOString();
+    time.title = new Date(at).toLocaleString();
+  }
+  parent.append(time);
+}
+function decorateChatMessage(body, doc, receipts, kind, view) {
+  const m = doc.data(), pending = doc.metadata.hasPendingWrites;
+  const at = doc.data({serverTimestamps:"estimate"}).createdAt?.toMillis?.();
+  const meta = document.createElement("div");
+  meta.className = "chat-meta";
+  addChatTime(meta, at, pending ? "Sending · " : "");
+  const mine = m.sender === view.uid;
+  if (mine && !pending) {
+    const status = document.createElement("span");
+    const readers = [...(receipts.get(doc.id) || new Map())].filter(([uid, readAt]) =>
+      uid !== m.sender && (!Number.isFinite(at) || readAt >= at));
+    status.className = readers.length ? "seen" : "unseen";
+    if (readers.length) {
+      const latest = Math.max(...readers.map(([, stamp]) => stamp));
+      status.textContent = kind === "friend" ? "✓✓ Seen " : "✓✓ Seen by " + readers.length + " · latest ";
+      addChatTime(status, latest);
+    } else status.textContent = "No seen receipt yet";
+    meta.append(status);
+  }
+  body.parentElement.append(meta);
+  if (!mine && !pending && Number.isFinite(at)) {
+    view.nodes.set(doc.id, body.parentElement);
+  }
+}
+function newReadView(kind, id, uid, username = "") {
+  const view = {kind,id,uid,username,nodes:new Map(),receipts:new Map(),sent:new Set(),synced:false,sending:false,retryAt:0};
+  readViews[kind] = view;
+  return view;
+}
+function isSeenVisible(node, container) {
+  const a = node.getBoundingClientRect(), b = container.getBoundingClientRect();
+  return a.height > 0 && a.width > 0 && Math.min(a.bottom,b.bottom,window.innerHeight) > Math.max(a.top,b.top,0) &&
+    Math.min(a.right,b.right,window.innerWidth) > Math.max(a.left,b.left,0);
+}
+function scheduleSeen(kind) {
+  clearTimeout(readTimers[kind]);
+  readTimers[kind] = setTimeout(() => sendSeen(kind), 400);
+}
+async function sendSeen(kind) {
+  const view = readViews[kind];
+  if (!view || !view.synced || view.sending || Date.now() < view.retryAt ||
+      me?.uid !== view.uid || auth?.currentUser?.uid !== view.uid || deleting ||
+      !noticeIsVisible(kind,view.id) || document.querySelector("dialog[open]")) return;
+  const container = $(kind === "friend" ? "friendMessages" : "schoolMessages");
+  const ids = [...view.nodes].filter(([id,node]) => !view.sent.has(id) &&
+    !view.receipts.get(id)?.has(view.uid) && node.isConnected && isSeenVisible(node,container)).map(([id]) => id).slice(0,40);
+  if (!ids.length || (kind === "school" && !validName(view.username))) return;
+  view.sending = true;
+  try {
+    const path = kind === "friend" ? "friendRooms" : "schoolRooms";
+    const payload = {sender:view.uid,text:READ_PREFIX+JSON.stringify(ids),createdAt:F.serverTimestamp()};
+    if (kind === "school") payload.username=view.username;
+    await F.addDoc(F.collection(db,path,view.id,"messages"),payload);
+    for (const id of ids) view.sent.add(id);
+    view.retryAt=0;
+  } catch {
+    view.retryAt=Date.now()+30000;
+    if (readViews[kind] === view) $(kind === "friend" ? "friendStatus" : "schoolStatus").textContent = "Messages are available, but seen receipts could not sync.";
+  } finally {
+    view.sending=false;
+    if (readViews[kind] === view && !view.retryAt) scheduleSeen(kind);
+  }
+}
+function startChatRender(kind, snapshot, view) {
+  const container = $(kind === "friend" ? "friendMessages" : "schoolMessages");
+  const oldTop = container.scrollTop, atBottom = container.scrollHeight-container.scrollTop-container.clientHeight < 100;
+  view.nodes.clear();
+  view.receipts = collectReceipts(snapshot.docs);
+  view.synced = !snapshot.metadata.fromCache;
+  container.replaceChildren();
+  return () => {
+    if (!atBottom) container.scrollTop = oldTop;
+    scheduleSeen(kind);
+  };
+}
+$("friendMessages").addEventListener("scroll", () => scheduleSeen("friend"), {passive:true});
+$("schoolMessages").addEventListener("scroll", () => scheduleSeen("school"), {passive:true});
+document.addEventListener("close", () => {scheduleSeen("friend");scheduleSeen("school")}, true);
 
 function bubble(id, name, text, mine, responder = null) {
   const d = document.createElement("div");
@@ -1892,6 +2019,7 @@ function openRoom(id, other, label) {
   if (stopMessages) stopMessages();
 
   room = id;
+  const view = newReadView("friend", id, me?.uid);
   if (noticeIsVisible("friend", id)) markNoticeChannel("friend", id);
   const version = ++roomVersion;
   const account = epoch;
@@ -1909,14 +2037,16 @@ function openRoom(id, other, label) {
       F.orderBy("createdAt", "desc"),
       F.limit(100)
     ),
+    { includeMetadataChanges: true },
     snapshot => {
       if (account !== epoch || version !== roomVersion) return;
 
-      $("friendMessages").replaceChildren();
+      const finish = startChatRender("friend", snapshot, view);
 
       for (const document of snapshot.docs.slice().reverse()) {
         const message = document.data();
         const mine = message.sender === me?.uid;
+        if (parseReadReceipt(message.text)) continue;
 
         const chess = chessNotice(message.text, message.sender);
         if (chess !== null) {
@@ -1929,23 +2059,27 @@ function openRoom(id, other, label) {
             link.textContent = "Open Chess";
             link.style.color = "#f4c26c";
             line.append(link);
+            decorateChatMessage(line, document, view.receipts, "friend", view);
           }
           continue;
         }
         const display = unpackFriendMessage(message.text);
         const sender = mine ? "You" : label;
-        bubble(
+        const line = bubble(
           "friendMessages",
           sender + (display.name ? " · " + display.name : ""),
           display.text,
           mine
         );
+        decorateChatMessage(line, document, view.receipts, "friend", view);
       }
+      finish();
     },
     error => {
       if (account !== epoch || version !== roomVersion) return;
 
       room = null;
+      readViews.friend = null;
       controls();
       friendError(error);
     }
@@ -1989,6 +2123,7 @@ function watchFriends() {
   if (stopMessages) stopMessages();
 
   room = null;
+  readViews.friend = null;
   friendSending = false;
   opening = false;
   friendRooms = [];
@@ -2177,6 +2312,7 @@ function resetSchool() {
 
   stopSchool = null;
   schoolRoom = null;
+  readViews.school = null;
   schoolReady = false;
   schoolSending = false;
 
@@ -2240,6 +2376,7 @@ async function openSchool() {
     if (version !== schoolEpoch || me?.uid !== uid) return;
 
     schoolRoom = id;
+    const view = newReadView("school", id, uid, data.username);
     if (noticeIsVisible("school", id)) markNoticeChannel("school", id);
     $("schoolHeading").textContent = "🏫 " + data.school;
     $("schoolStatus").textContent =
@@ -2251,24 +2388,28 @@ async function openSchool() {
         F.orderBy("createdAt", "desc"),
         F.limit(100)
       ),
+      { includeMetadataChanges: true },
       snapshot => {
         if (version !== schoolEpoch || me?.uid !== uid) return;
 
-        $("schoolMessages").replaceChildren();
+        const finish = startChatRender("school", snapshot, view);
 
         for (const document of snapshot.docs.slice().reverse()) {
           const message = document.data();
           const mine = message.sender === uid;
+          if (parseReadReceipt(message.text)) continue;
 
           const display = unpackFriendMessage(message.text);
           const sender = mine ? "You" : "@" + message.username;
-          bubble(
+          const line = bubble(
             "schoolMessages",
             sender + (display.name ? " · " + display.name : ""),
             display.text,
             mine
           );
+          decorateChatMessage(line, document, view.receipts, "school", view);
         }
+        finish();
 
         schoolReady = true;
         controls();
@@ -2278,6 +2419,7 @@ async function openSchool() {
 
         schoolReady = false;
         schoolRoom = null;
+        readViews.school = null;
         controls();
         fail("schoolStatus", error);
       }
