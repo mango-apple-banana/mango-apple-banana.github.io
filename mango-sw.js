@@ -1,10 +1,6 @@
-const OFFLINE = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mango — offline</title><style>body{background:#212121;color:#eee;font:18px system-ui;text-align:center;padding:20vh 24px}h1{color:#ffbe55}button{font:inherit;padding:12px 24px;border:0;border-radius:12px;background:#ffbe55}</style><h1>🥭 Mango</h1><p>You’re offline. Reconnect to open Mango and your messages.</p><button onclick="location.reload()">Try again</button></html>`;
-self.addEventListener('install', event => { event.waitUntil(self.skipWaiting()); });
-self.addEventListener('activate', event => { event.waitUntil(self.clients.claim()); });
-self.addEventListener('fetch', event => {
-  if (event.request.mode !== 'navigate' || event.request.method !== 'GET') return;
-  if (!event.request.url.startsWith(self.registration.scope)) return;
-  event.respondWith(fetch(event.request).catch(() => new Response(OFFLINE, {
-    status:503,headers:{'Content-Type':'text/html; charset=utf-8'}
-  })));
-});
+const CACHE="mango-workspace-v1";
+const FILES=["mango-lab.html","mango-lab.css?v=1","mango-lab-core.js?v=1","mango-lab-games.js?v=1","mango-lab-studio.js?v=1","mango-lab-media.js?v=1","mango-lab-extra.js?v=1"].map(p=>new URL(p,self.registration.scope).href);
+const OFFLINE=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mango — offline</title><style>body{background:#212121;color:#eee;font:18px system-ui;text-align:center;padding:20vh 24px}a{color:#ffbe55}</style><h1>🥭 Mango</h1><p>You're offline. Your social features need a connection.</p><p><a href="./mango-lab.html">Open offline Workspace</a></p><button onclick="location.reload()">Try again</button></html>`;
+self.addEventListener("install",e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(FILES);await self.skipWaiting()})()));
+self.addEventListener("activate",e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith("mango-workspace-")&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
+self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;const safe=FILES.includes(e.request.url);if(safe){e.respondWith((async()=>{const c=await caches.open(CACHE);try{const r=await fetch(e.request);if(r.ok)await c.put(e.request,r.clone());return r}catch{const r=await c.match(e.request);return r||new Response("Workspace not cached",{status:503})}})());return}if(e.request.mode==="navigate"&&e.request.url.startsWith(self.registration.scope))e.respondWith(fetch(e.request).catch(()=>new Response(OFFLINE,{status:503,headers:{"Content-Type":"text/html; charset=utf-8"}})))});
