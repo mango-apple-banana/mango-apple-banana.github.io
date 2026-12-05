@@ -263,7 +263,7 @@ function event(g,t,h=g.h){return {id:g.id,w:g.w,b:g.b,wn:g.wn,bn:g.bn,t,h,tc:g.t
 async function write(room,e,uid){if(user?.uid!==uid)throw Error('Your account changed. Sign in again.');const text=PREFIX+JSON.stringify(e);if(text.length>2000)throw Error('Game move limit reached.');await F.addDoc(F.collection(db,'friendRooms',room,'messages'),{sender:uid,text,createdAt:F.serverTimestamp()})}
 async function action(g,t,h=g.h){if(busy||!ready||!user||!rooms.get(g.room)?.synced)return;const token=generation;busy=true;render();try{await write(g.room,event(g,t,h),user.uid);if(token!==generation)return;if(t==='accept'){active=g.id;selected=-1;}msg(t==='move'?'Move sent.':t==='timeout'?'Time claim sent; the recorded clock determines the result.':'Game updated.')}catch(e){if(token===generation)msg('Could not update game: '+e.message)}finally{if(token===generation){busy=false;render()}}}
 $('challenge').onsubmit=async e=>{e.preventDefault();if(!ready||busy)return;const name=$('opponent').value.trim().replace(/^@/,'').toLowerCase();if(!handleOK(name)||name===myName){msg('Enter another player’s valid Mango ID.');return}
- const tc=$('timeControl').value;if(!validControl(tc))return;const token=generation,uid=user.uid;busy=true;render();try{const record=await F.getDoc(F.doc(db,'usernames',name));if(!record.exists())throw Error('Mango ID not found.');const other=record.data().uid;if(typeof other!=='string'||other===uid)throw Error('Enter another player’s ID.');
+ const tc=$('timeControl').value;if(!validControl(tc))return;const token=generation,uid=user.uid;busy=true;render();try{const record=await F.getDoc(F.doc(db,'usernames',name));if(!record.exists())throw Error('Mango ID not found.');const other=record.data().uid;try{if(JSON.parse(localStorage.getItem('mango-blocked-'+user.uid)||'[]').includes(other))throw Error('This player is blocked.')}catch(e){if(e.message==='This player is blocked.')throw e;}if(typeof other!=='string'||other===uid)throw Error('Enter another player’s ID.');
  if(token!==generation)return;const members=[uid,other].sort(),room=members.join('~');try{await F.setDoc(F.doc(db,'friendRooms',room),{members})}catch(e){if(e.code!=='permission-denied')throw e}
  if(token!==generation)return;try{localStorage.setItem('mango-friend-name-'+other,name)}catch{}
  await write(room,{id:crypto.randomUUID(),w:uid,b:other,wn:myName,bn:name,t:'invite',h:'',tc},uid);
@@ -292,7 +292,14 @@ $('resetChessForm').onsubmit=async e=>{
   if(token===generation){resetting=false;busy=false;$('confirmChessReset').disabled=false;$('cancelChessReset').disabled=false;$('resetChessConfirm').disabled=false;rebuild()}
  }
 };
-function rebuild(){games=new Map();allGames=new Map();for(const r of rooms.values())for(const [id,g] of r.games){allGames.set(id,g);if(visibleFor(g,user?.uid,r.cutoffs))games.set(id,g)}if(active&&!games.has(active))active=null;render()}
+function publishHubChess(){
+ if(!user||!myName||!roomsLoaded||errors.size||[...rooms.values()].some(r=>!r.synced))return;
+ const uid=user.uid,stats=statsFor(uid),wins=[...allGames.values()].filter(g=>g.status==='done'&&[g.w,g.b].includes(uid)&&visibleStats(g,uid)&&g.reason.startsWith(g.w===uid?'White':'Black')).map(g=>({id:g.id,at:g.at||0})).slice(-500);
+ const value=JSON.stringify({stats,wins});
+ try{if(localStorage.getItem('mango-chess-hub-'+uid)!==value){localStorage.setItem('mango-chess-hub-'+uid,value);if(parent!==window)parent.postMessage({type:'mango-chess-progress'},location.origin);}}catch{}
+}
+function chessBlocked(other){try{return JSON.parse(localStorage.getItem("mango-blocked-"+user?.uid)||"[]").includes(other)}catch{return false}}
+function rebuild(){games=new Map();allGames=new Map();for(const r of rooms.values())for(const [id,g] of r.games){allGames.set(id,g);if(visibleFor(g,user?.uid,r.cutoffs)&&!chessBlocked(g.w===user?.uid?g.b:g.w))games.set(id,g)}if(active&&!games.has(active))active=null;publishHubChess();render()}
 function watchRoom(id,members,token){const r={members:members.slice(),games:new Map(),cutoffs:new Map(),receipts:new Map(),sent:new Set(),seenWriting:false,seenRetry:0,synced:false,stop:null};rooms.set(id,r);r.stop=F.onSnapshot(F.query(F.collection(db,'friendRooms',id,'messages'),F.orderBy('createdAt','desc'),F.limit(100)),{includeMetadataChanges:true},snapshot=>{
  if(token!==generation||rooms.get(id)!==r)return;r.synced=!snapshot.metadata.fromCache;if(!r.synced){render();return}errors.delete(id);
  const next=new Map(),cutoffs=new Map(),receipts=new Map();for(const d of snapshot.docs.slice().reverse()){const v=d.data();if(d.metadata.hasPendingWrites)continue;const at=Math.round(v.createdAt?.toMillis?.()||0);
