@@ -85,7 +85,7 @@
     $('mangoPlayer').scrollIntoView({behavior:'smooth',block:'start'});
   }
   $('playMangoChess').onclick = () => {
-    play('Mango Chess','./mango-chess-online.html?v=lobby-1');
+    play('Mango Chess','./mango-chess-online.html?v=hub-1');
     $('mangoGameStatus').textContent = 'Start in the chess lobby. Find players by Mango ID, view shared chess stats and send a challenge.';
   };
   $('playSmashKarts').onclick = event => {event.preventDefault();play('Smash Karts','./smash-karts.html?v=player-3');};
@@ -117,3 +117,4 @@
     }
   };
 })();
+
