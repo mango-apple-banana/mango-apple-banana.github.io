@@ -555,8 +555,14 @@ label input,label select{width:100%}
       <input id="password" type="password" autocomplete="current-password" disabled>
     </label>
 
+    <p id="loginStepHint" class="small" hidden>We'll email a secure sign-in link. Open it on this device to log in.</p>
+    <label id="rememberDeviceRow" style="display:flex;align-items:center;gap:8px" hidden>
+      <input id="rememberDevice" type="checkbox" style="width:auto;margin:0">
+      Remember this device — stay signed in
+    </label>
+    <p id="rememberDeviceHint" class="small" hidden>Choose this only on your own device. Signing out will end the saved session.</p>
     <div class="actions">
-      <button id="submitAccount" class="primary">Sign in</button>
+      <button id="submitAccount" class="primary">Continue</button>
       <button id="reset" type="button">Reset password</button>
     </div>
 
@@ -564,6 +570,19 @@ label input,label select{width:100%}
       New here? Create an account
     </button>
   </form>
+
+  <section id="loginLinkPanel" class="stack" hidden aria-labelledby="loginLinkHeading">
+    <h3 id="loginLinkHeading">Check your email</h3>
+    <p id="loginLinkMessage"></p>
+    <form id="loginCompleteForm" class="stack" hidden>
+      <label>Confirm your email<input id="loginConfirmEmail" type="email" autocomplete="username" required></label>
+      <label style="display:flex;align-items:center;gap:8px"><input id="loginConfirmRemember" type="checkbox" style="width:auto;margin:0">Remember this device</label>
+      <button id="loginComplete" class="primary" type="submit">Complete sign-in</button>
+    </form>
+    <button id="loginLinkResend" type="button">Resend sign-in link</button>
+    <button id="loginLinkBack" type="button">Back / use another email</button>
+    <p class="small">Check spam or junk. Only use the newest sign-in link you requested.</p>
+  </section>
 
   <section id="verificationPanel" class="stack" hidden aria-labelledby="verifyHeading">
     <p class="small">Step 3 of 4 · Verify email</p>
@@ -737,6 +756,11 @@ let myName = null;
 let profileTicket = 0;
 let signup = false;
 let accountStep = 1;
+let loginLinkURL = "";
+let loginSetupFallback = false;
+let pendingLogin = null;
+const loginStorageKey = "mango-pending-login-v1";
+const loginReturnURL = "https://mango-apple-banana.github.io/";
 let verificationUser = null;
 let verificationSentAt = 0;
 let verificationCheckTask = null;
@@ -1344,7 +1368,7 @@ function controls() {
   set("openResetAccount", !ready || !myName || accountBusy || thinking || loading ||
     friendSending || schoolSending || suggestSending || opening);
 
-  ["submitAccount", "switchMode", "reset", "saveProfile", "saveRealName", "editEmail", "verifyCheck", "verifyResend", "verifyLogout"].forEach(id => {
+  ["submitAccount", "switchMode", "reset", "saveProfile", "saveRealName", "editEmail", "verifyCheck", "verifyResend", "verifyLogout", "loginComplete", "loginLinkResend", "loginLinkBack"].forEach(id => {
     set(id, accountBusy || !auth || deleting);
   });
 
@@ -1448,26 +1472,31 @@ function fillLocations(prefix, data) {
 // Account dialog.
 function showAccountStep(step) {
   accountStep = step;
-  $("accountStep").textContent = "Step " + step + " of " + (signup ? 4 : 2) + " · " + (step === 1 ? "Email" : "Password");
+  $("accountStep").textContent = "Step " + step + " of " + (signup ? 4 : loginSetupFallback ? 2 : 3) + " · " + (step === 1 ? "Email" : signup || loginSetupFallback ? "Password" : "Review email and device");
   $("email").readOnly = step === 2;
   $("editEmail").hidden = step === 1;
-  $("passwordStep").hidden = step === 1;
-  $("password").disabled = step === 1;
-  $("password").required = step === 2;
-  $("submitAccount").textContent = step === 1 ? "Continue" : signup ? "Create account and send verification" : "Sign in";
+  $("passwordStep").hidden = step === 1 || (!signup && !loginSetupFallback);
+  $("password").disabled = step === 1 || (!signup && !loginSetupFallback);
+  $("password").required = step === 2 && (signup || loginSetupFallback);
+  $("rememberDeviceRow").hidden = step === 1;
+  $("rememberDeviceHint").hidden = step === 1;
+  $("loginStepHint").hidden = step === 1 || signup || loginSetupFallback;
+  $("submitAccount").textContent = step === 1 ? "Continue" : signup ? "Create account and send verification" : loginSetupFallback ? "Sign in with password (temporary)" : "Email me a sign-in link";
   $("reset").hidden = signup || step === 1;
 }
 function signupMode(value) {
   signup = value;
+  loginSetupFallback = false;
   $("accountHeading").textContent = value ? "Create your Mango account" : "Sign in to Mango";
   $("switchMode").textContent = value ? "Already have an account? Sign in" : "New here? Create an account";
   $("password").value = "";
+  $("rememberDevice").checked = false;
   $("password").minLength = value ? 6 : 1;
   $("password").autocomplete = value ? "new-password" : "current-password";
   showAccountStep(1);
   requiredFields();
 }
-$("editEmail").onclick = () => { $("password").value = ""; showAccountStep(1); $("email").focus(); };
+$("editEmail").onclick = () => { loginSetupFallback = false; $("password").value = ""; showAccountStep(1); $("email").focus(); };
 $("switchMode").onclick = () => signupMode(!signup);
 $("accountButton").onclick = () => $("accountDialog").showModal();
 $("closeAccount").onclick = () => $("accountDialog").close();
@@ -2604,7 +2633,11 @@ function authError(error) {
     "auth/weak-password":
       "Choose a stronger password with at least 6 characters.",
     "auth/operation-not-allowed":
-      "Enable Email/Password in Firebase Authentication.",
+      "Email-link sign-in is not enabled yet. Mango's owner must enable Email link in Firebase Authentication.",
+    "auth/unauthorized-continue-uri": "Mango's website domain must be added to Firebase Authentication authorized domains.",
+    "auth/invalid-action-code": "This login link is invalid or expired. Go back and request a new link.",
+    "auth/expired-action-code": "This login link expired. Request a new link.",
+    "auth/quota-exceeded": "Mango has reached Firebase's daily sign-in email limit. Please try again tomorrow.",
     "auth/unauthorized-domain":
       "Add your GitHub Pages domain to Firebase authorized domains.",
     "auth/too-many-requests":
@@ -2674,21 +2707,139 @@ $("accountForm").onsubmit = event => {
   if (accountStep === 1) {
     if (!$("email").reportValidity()) return;
     showAccountStep(2);
-    $("password").focus();
-    $("accountStatus").textContent = signup ? "Choose your password." : "Enter your password.";
+    if (signup) $("password").focus(); else $("rememberDevice").focus();
+    $("accountStatus").textContent = signup ? "Choose your password." : "Confirm the email and choose whether to remember this device.";
     return;
   }
-  const creating = signup;
-  const email = $("email").value.trim(), password = $("password").value;
+  const email = $("email").value.trim(), remember = $("rememberDevice").checked;
+  if (!signup && !loginSetupFallback) {
+    accountAction(() => sendLoginLink(email, remember));
+    return;
+  }
+  const password = $("password").value, creating = signup;
   accountAction(async () => {
+    await choosePersistence(remember);
     const result = creating ? await A.createUserWithEmailAndPassword(auth, email, password) : await A.signInWithEmailAndPassword(auth, email, password);
     await handleAuthUser(result.user);
-    if (verificationUser?.uid === result.user.uid) {
-      await sendVerification(result.user);
-    } else if (!creating && me?.uid === result.user.uid && myName && validRealName(result.user.displayName)) {
-      $("accountDialog").close();
-    }
+    if (verificationUser?.uid === result.user.uid) await sendVerification(result.user);
+    else if (!creating && myName && validRealName(result.user.displayName)) $("accountDialog").close();
   });
+};
+async function choosePersistence(remember) {
+  await A.setPersistence(auth, remember ? A.browserLocalPersistence : A.browserSessionPersistence);
+}
+function readPendingLogin() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(loginStorageKey) || "null");
+    if (stored && typeof stored.email === "string" && typeof stored.sentAt === "number" && Date.now() - stored.sentAt < 3600000) {
+      return {email: stored.email, remember: stored.remember === true, sentAt: stored.sentAt};
+    }
+    localStorage.removeItem(loginStorageKey);
+  } catch {}
+  return null;
+}
+function forgetPendingLogin() {
+  pendingLogin = null;
+  try { localStorage.removeItem(loginStorageKey); } catch {}
+}
+function cleanLoginURL() {
+  if (!loginLinkURL) return;
+  loginLinkURL = "";
+  try { history.replaceState(history.state, "", location.pathname + location.hash); } catch {}
+}
+function showLoginLinkPanel(message, completion, email = "", remember = false) {
+  $("accountForm").hidden = true;
+  $("accountPanel").hidden = true;
+  $("verificationPanel").hidden = true;
+  $("loginLinkPanel").hidden = false;
+  $("loginLinkHeading").textContent = completion ? "Finish signing in" : "📨 Check your email";
+  $("loginLinkMessage").textContent = message;
+  $("loginCompleteForm").hidden = !completion;
+  $("loginLinkResend").hidden = completion;
+  $("loginConfirmEmail").value = email;
+  $("loginConfirmRemember").checked = remember;
+  $("accountHeading").textContent = "Sign in to Mango";
+  if (!$("accountDialog").open) $("accountDialog").showModal();
+}
+async function sendLoginLink(email, remember) {
+  if (auth.currentUser) throw Error("Sign out before requesting a new sign-in link.");
+  const prior = pendingLogin || readPendingLogin();
+  if (prior?.email.toLowerCase() === email.toLowerCase() && Date.now() - prior.sentAt < 60000) throw Error("Please wait a minute before sending another link.");
+  try {
+    await A.sendSignInLinkToEmail(auth, email, {url: loginReturnURL, handleCodeInApp: true});
+  } catch (error) {
+    // Only allow the legacy password flow while the owner is configuring the provider.
+    // Do not bypass a quota, invalid link or other verification failure.
+    if (["auth/operation-not-allowed", "auth/unauthorized-continue-uri", "auth/unauthorized-domain"].includes(error.code)) {
+      $("loginLinkPanel").hidden = true;
+      $("accountForm").hidden = false;
+      loginSetupFallback = true;
+      showAccountStep(2);
+      $("accountStatus").textContent = "Email-link login isn't configured yet. Use your password temporarily until the Mango owner enables it.";
+      $("password").focus();
+      return;
+    }
+    throw error;
+  }
+  pendingLogin = {email, remember: !!remember, sentAt: Date.now()};
+  try { localStorage.setItem(loginStorageKey, JSON.stringify(pendingLogin)); } catch {}
+  showLoginLinkPanel("A sign-in link was sent to " + email + ". Open the email and click the link to sign in.", false);
+  $("accountStatus").textContent = "Sign-in email sent. Check your inbox.";
+}
+async function finishLoginLink(email, remember) {
+  if (!loginLinkURL || !A.isSignInWithEmailLink(auth, loginLinkURL)) throw Error("Open a fresh Mango sign-in email.");
+  if (auth.currentUser && auth.currentUser.email?.toLowerCase() !== email.toLowerCase()) throw Error("Sign out of the current account before signing into another account.");
+  await choosePersistence(remember);
+  const result = await A.signInWithEmailLink(auth, email, loginLinkURL);
+  forgetPendingLogin();
+  cleanLoginURL();
+  $("loginLinkPanel").hidden = true;
+  await handleAuthUser(result.user);
+  $("accountStatus").textContent = myName ? "Welcome back to Mango!" : "Email verified! Finish creating your Mango profile.";
+  if (myName && validRealName(result.user.displayName)) $("accountDialog").close();
+}
+async function startEmailLinkLogin() {
+  pendingLogin = readPendingLogin();
+  if (!A.isSignInWithEmailLink(auth, location.href)) {
+    if (pendingLogin && !auth.currentUser) {
+      showLoginLinkPanel("Open your sign-in email sent to " + pendingLogin.email + " and click the link.", false);
+      $("accountStatus").textContent = "Waiting for your email verification.";
+    }
+    return;
+  }
+  loginLinkURL = location.href;
+  const current = auth.currentUser;
+  if (current && (!pendingLogin || current.email?.toLowerCase() !== pendingLogin.email.toLowerCase())) {
+    showLoginLinkPanel("You're already signed in. Go back and sign out first if you want to switch accounts.", true, "", false);
+    $("loginCompleteForm").hidden = true;
+    return;
+  }
+  if (pendingLogin) {
+    showLoginLinkPanel("Checking your secure email link…", true, pendingLogin.email, pendingLogin.remember);
+    await accountAction(() => finishLoginLink(pendingLogin.email, pendingLogin.remember));
+  } else {
+    showLoginLinkPanel("For security, enter the email address where you received this link. This is needed on a different browser or device.", true);
+    $("accountStatus").textContent = "Confirm your email to finish signing in.";
+  }
+}
+$("loginCompleteForm").onsubmit = event => {
+  event.preventDefault();
+  accountAction(() => finishLoginLink($("loginConfirmEmail").value.trim(), $("loginConfirmRemember").checked));
+};
+$("loginLinkResend").onclick = () => accountAction(async () => {
+  if (!pendingLogin) throw Error("Enter your email again to request a link.");
+  await sendLoginLink(pendingLogin.email, pendingLogin.remember);
+});
+$("loginLinkBack").onclick = () => {
+  forgetPendingLogin();
+  cleanLoginURL();
+  $("loginLinkPanel").hidden = true;
+  $("accountPanel").hidden = !me;
+  $("verificationPanel").hidden = !verificationUser;
+  $("accountForm").hidden = !!me || !!verificationUser;
+  if (!me && !verificationUser) signupMode(false);
+  else $("accountHeading").textContent = me ? "Your Mango account" : "Verify your Mango email";
+  $("accountStatus").textContent = me ? "You are signed in." : "Enter your email to continue.";
 };
 $("verifyCheck").onclick = () => accountAction(completeVerification);
 $("verifyResend").onclick = () => accountAction(() => sendVerification(verificationUser));
@@ -3121,6 +3272,7 @@ try {
 
     $("accountButton").disabled = false;
     $("accountButton").textContent = me ? "Account" : verificationUser ? "Verify email" : "Sign in";
+    $("loginLinkPanel").hidden = true;
     $("accountForm").hidden = !!me || !!verificationUser;
     $("verificationPanel").hidden = !verificationUser;
     $("accountPanel").hidden = !me;
@@ -3199,7 +3351,10 @@ try {
     });
     return authTask;
   };
+  await auth.authStateReady();
+  await handleAuthUser(auth.currentUser);
   A.onAuthStateChanged(auth, handleAuthUser);
+  await startEmailLinkLogin();
 } catch {
   $("accountButton").disabled = false;
   $("accountButton").textContent = "Sign in";
