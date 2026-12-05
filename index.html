@@ -331,9 +331,12 @@ label input,label select{width:100%}
     <button id="mangoNotifyRead" disabled>Mark all as read</button>
     <button id="mangoNotifyClear" disabled>Clear all</button>
   </div>
+  <label>Filter alerts
+    <select id="mangoNoticeFilter"><option value="all">All alerts</option><option value="message">Messages</option><option value="friendRequest">Friend requests</option><option value="chess">Chess challenges</option><option value="party">Party invitations</option></select>
+  </label>
   <div id="mangoNotifyList"></div>
   <button id="mangoNotifyDesktop" hidden>Enable desktop alerts</button>
-  <p class="small">Friend and school chat alerts are saved in this browser.
+  <p class="small">Messages, friend requests, chess challenges and party invitations are saved in this browser.
     Desktop alerts only work while Mango is open and your browser allows them.</p>
 </dialog>
 <button id="mangoNotifyToast" hidden aria-live="polite"></button>
@@ -489,7 +492,7 @@ label input,label select{width:100%}
   </aside>
 
   <main class="workspace">
-    <h1 id="friendHeading">💬 Friends</h1>
+    <div class="actions"><h1 id="friendHeading">💬 Friends</h1><button id="msRequestFriend" hidden>👥 Send friend request</button></div>
     <p id="friendStatus" class="status" role="status">Sign in to begin.</p>
 
     <div id="friendMessages" class="messages" role="log"
@@ -725,6 +728,26 @@ label input,label select{width:100%}
 const $ = id => document.getElementById(id);
 
 let auth, A, db, F;
+let social = null;
+let noticeFilter = "all";
+function socialEvent(value) {
+  const prefix = "[Mango social v1] ";
+  if(typeof value !== "string" || !value.startsWith(prefix)) return null;
+  try {
+    const e = JSON.parse(value.slice(prefix.length));
+    return ["request","accept","decline","party"].includes(e.type) &&
+      /^[a-f0-9-]{36}$/.test(e.id) ? e : null;
+  } catch { return null; }
+}
+function socialDescription(e) {
+  return {request:"👥 Friend request — click to respond",accept:"👥 Friend request accepted",decline:"👥 Friend request declined",party:"🎉 Party invitation — click to join"}[e.type];
+}
+async function socialSend(id,text) {
+  if(!me || deleting || !friendRooms.some(r=>r.id===id&&r.members.includes(me.uid))) throw Error("Conversation unavailable.");
+  if(text.length>2000) throw Error("Message is too long.");
+  await F.addDoc(F.collection(db,"friendRooms",id,"messages"),{sender:me.uid,text,createdAt:F.serverTimestamp()});
+}
+
 let me = null;
 let myName = null;
 let profileTicket = 0;
@@ -814,12 +837,12 @@ function renderNotices() {
     p.textContent = noticeUid ? "New messages will appear here." : "No notifications.";
     list.append(p);
   }
-  for (const n of entries) {
+  for (const n of entries.filter(n => noticeFilter === "all" || (n.category || "message") === noticeFilter)) {
     const button = document.createElement("button");
     button.className = "mango-notice" + (n.read ? "" : " unread");
     const title = document.createElement("span");
     title.className = "mango-notice-title";
-    title.textContent = (n.kind === "friend" ? "💬 " : "🏫 ") + n.label;
+    title.textContent = ({friendRequest:"👥 Friend request · ",chess:"♟ Chess · ",party:"🎉 Party · "}[n.category] || (n.kind === "friend" ? "💬 " : "🏫 ")) + n.label;
     const body = document.createElement("span");
     body.textContent = n.text;
     const time = document.createElement("span");
@@ -835,7 +858,7 @@ function markNoticeChannel(kind, id) {
   if (!noticeState || !id) return;
   let changed = false;
   for (const n of noticeState.entries) {
-    if (n.kind === kind && n.room === id && !n.read) {
+    if (n.kind === kind && n.room === id && !n.read && (!n.category || n.category === "message")) {
       n.read = true;
       changed = true;
     }
@@ -853,6 +876,14 @@ function markVisibleNotices() {
 function openNotice(n) {
   if (!me || me.uid !== noticeUid || deleting) return;
   $("mangoNotifyDialog").close();
+  if (n.category === "party" && n.event?.id && social) {
+    n.read=true;persistNotices();renderNotices();
+    social.openParty(n.event.id).catch(error=>alert(error.message));return;
+  }
+  if(n.category === "chess" && $("playMangoChess")) {
+    n.read=true;persistNotices();renderNotices();$("gamesTab").click();$("playMangoChess").click();return;
+  }
+  n.read=true;persistNotices();renderNotices();
   if (n.kind === "friend") {
     const target = friendRooms.find(r => r.id === n.room);
     if (!target) {
@@ -871,9 +902,10 @@ function openNotice(n) {
 }
 
 function showNoticeAlert(n) {
+  if(social?.availability() === "dnd") return;
   if (document.visibilityState === "visible") {
     const toast = $("mangoNotifyToast");
-    toast.textContent = "🔔 New " + (n.kind === "friend" ? "friend" : "school") + " message · View";
+    toast.textContent = "🔔 " + ({friendRequest:"Friend request",party:"Party invitation",chess:"Chess update"}[n.category] || "New message") + " · View";
     toast.hidden = false;
     clearTimeout(noticeToastTimer);
     noticeToastTimer = setTimeout(() => { toast.hidden = true; }, 5000);
@@ -949,15 +981,18 @@ function watchNoticeRoom(kind, id, label, other = null) {
         if (at > latestAt) { latestAt = at; latestIds = new Set(); }
         if (at === latestAt) latestIds.add(doc.id);
         if (at < oldAt || (at === oldAt && oldIds.has(doc.id))) continue;
-        if (m.sender === uid || noticeIsVisible(kind, id)) continue;
+        if (m.sender === uid) continue;
         if (parseReadReceipt(m.text)) continue;
         const chess = kind === "friend" ? chessNotice(m.text, m.sender) : null;
         if (chess === "") continue;
+        const event = kind === "friend" ? socialEvent(m.text) : null;
+        const category = event ? event.type === "party" ? "party" : "friendRequest" : chess ? "chess" : "message";
+        if(category === "message" && (noticeIsVisible(kind,id) || (kind === "friend" && social?.dmVisible(id) && document.hasFocus() && !document.hidden))) continue;
         const n = {
-          id: key + ":" + doc.id, kind, room: id, at, read: false,
+          id: key + ":" + doc.id, kind, room: id, at, read: false, category, event,
           label: kind === "friend" ? friendLabel(other) : label,
           text: (kind === "school" && m.username ? "@" + m.username + ": " : "") +
-            (chess ?? unpackFriendMessage(m.text || "New message").text).slice(0, 180)
+            (event ? socialDescription(event) : chess ?? unpackFriendMessage(m.text || "New message").text).slice(0, 180)
         };
         if (!noticeState.entries.some(entry => entry.id === n.id)) {
           noticeState.entries.push(n);
@@ -1005,6 +1040,7 @@ $("mangoNotifyButton").onclick = () => {
   renderNotices();
   $("mangoNotifyDialog").showModal();
 };
+$("mangoNoticeFilter").onchange = () => {noticeFilter=$("mangoNoticeFilter").value;renderNotices();};
 $("mangoNotifyClose").onclick = () => $("mangoNotifyDialog").close();
 $("mangoNotifyToast").onclick = () => {
   $("mangoNotifyToast").hidden = true;
@@ -1947,6 +1983,7 @@ async function loadProfile() {
       "Choose a unique Mango ID below to finish your account.";
   }
 
+  social?.reset(me,myName);
   syncSchoolNotices(myName ? data.school : null);
   if (tab === "school") openSchool();
 }
@@ -2019,6 +2056,7 @@ function openRoom(id, other, label) {
   if (stopMessages) stopMessages();
 
   room = id;
+  $("msRequestFriend").hidden = false;
   const view = newReadView("friend", id, me?.uid);
   if (noticeIsVisible("friend", id)) markNoticeChannel("friend", id);
   const version = ++roomVersion;
@@ -2048,6 +2086,22 @@ function openRoom(id, other, label) {
         const mine = message.sender === me?.uid;
         if (parseReadReceipt(message.text)) continue;
 
+        const event = socialEvent(message.text);
+        if(event) {
+          const line = bubble("friendMessages",mine?"You":label,socialDescription(event),mine);
+          if(!mine && social && (event.type==="party" || (event.type==="request" && !snapshot.docs.some(d=>{const m=d.data(),e=socialEvent(m.text);return m.sender===me?.uid&&e?.id===event.id&&["accept","decline"].includes(e.type);})))){
+            const action=window.document.createElement("button");
+            action.textContent=event.type==="party"?"Join party":"Accept";
+            action.onclick=()=> (event.type==="party"?social.openParty(event.id):social.respondFriend(id,event.id,true)).then(()=>{action.disabled=true;}).catch(e=>alert(e.message));
+            line.append(" ",action);
+            if(event.type==="request"){
+              const decline=window.document.createElement("button");decline.textContent="Decline";
+              decline.onclick=()=>social.respondFriend(id,event.id,false).then(()=>{decline.disabled=true;action.disabled=true;}).catch(e=>alert(e.message));line.append(" ",decline);
+            }
+          }
+          decorateChatMessage(line,document,view.receipts,"friend",view);
+          continue;
+        }
         const chess = chessNotice(message.text, message.sender);
         if (chess !== null) {
           if (chess) {
@@ -2105,6 +2159,7 @@ function renderFriends() {
     button.className = "title";
     button.style.cssText = "display:block;width:100%;margin-bottom:6px";
     button.textContent = "💬 " + label;
+    button.dataset.mangoPeer = other;
     button.disabled = deleting;
 
     button.onclick = () => {
@@ -2113,6 +2168,7 @@ function renderFriends() {
 
     $("friendList").append(button);
   }
+  social?.refreshFriends();
 }
 
 function watchFriends() {
@@ -2123,6 +2179,7 @@ function watchFriends() {
   if (stopMessages) stopMessages();
 
   room = null;
+  $("msRequestFriend").hidden=true;
   readViews.friend = null;
   friendSending = false;
   opening = false;
@@ -3006,6 +3063,20 @@ $("deleteForm").onsubmit = async event => {
   }
 };
 
+// Initialize social features independently so a failed load never breaks account or chat.
+try {
+  const {installSocial} = await import("./mango-social.js?v=1");
+  social = installSocial({
+    get:()=>({user:deleting?null:me,db,F,rooms:friendRooms}),
+    label:friendLabel,
+    send:socialSend,
+    sendChat:(id,body)=>{if(!myRealName())throw Error("Add your first name in Account first.");return socialSend(id,friendMessagePrefix(myRealName())+body);},
+    displayMessage:m=>parseReadReceipt(m.text)?null:socialEvent(m.text)?socialDescription(socialEvent(m.text)):(chessNotice(m.text,m.sender)??unpackFriendMessage(m.text).text)||null,
+    markMessages:id=>markNoticeChannel("friend",id)
+  });
+  $("msRequestFriend").onclick=()=>{if(room)social.requestFriend(room).then(()=>{$("friendStatus").textContent="Friend request sent.";}).catch(e=>friendError(e));};
+} catch(error) { console.warn("Mango Social could not load",error); }
+
 // Start the page.
 signupMode(false);
 renderNotices();
@@ -3049,6 +3120,7 @@ try {
     const changed = me?.uid !== user?.uid;
 
     me = user;
+    social?.reset(me,null);
     if (changed || noticeUid !== (user?.uid || null)) resetNotices(user?.uid || null);
     myName = null;
     profileTicket++;
@@ -3438,3 +3510,4 @@ window.addEventListener("DOMContentLoaded", () => {
 </script>
 </body>
 </html>
+
