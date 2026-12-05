@@ -544,44 +544,16 @@ label input,label select{width:100%}
   <h2 id="accountHeading">Sign in to Mango</h2>
 
   <form id="accountForm" class="stack">
+    <p id="accountStep" class="small" aria-live="polite">Step 1 of 2 · Email</p>
     <label>
       Email
       <input id="email" type="email" autocomplete="username" required>
     </label>
-
-    <label>
+    <button id="editEmail" type="button" hidden>Change email</button>
+    <label id="passwordStep" hidden>
       Password
-      <input id="password" type="password"
-        autocomplete="current-password" required>
+      <input id="password" type="password" autocomplete="current-password" disabled>
     </label>
-
-    <div id="signupFields" class="stack" hidden>
-      <label>
-        Real first name
-        <input id="signupRealName" maxlength="40" autocomplete="given-name"
-          placeholder="Your first name">
-      </label>
-      <p class="small">Your self-entered first name will appear next to your new private friend messages. Do not enter your full name. Your first name will also appear with your new School Chat messages, where everyone in the selected school group can see it. School membership is not verified.</p>
-      <label>
-        Username / Mango ID
-        <input id="signupUsername" minlength="3" maxlength="20"
-          pattern="[A-Za-z0-9_]{3,20}" autocomplete="nickname"
-          placeholder="For example: marcocow">
-      </label>
-
-      <p class="small">
-        Choose a unique username: 3–20 letters, numbers, or underscores.
-        Usernames use lowercase letters.
-      </p>
-
-      <div id="signupLocation" class="stack"></div>
-
-      <p class="small">
-        Your selected school determines your School Chat.
-        Room members see your username and messages.
-        Your city and email aren't shown to them.
-      </p>
-    </div>
 
     <div class="actions">
       <button id="submitAccount" class="primary">Sign in</button>
@@ -592,6 +564,23 @@ label input,label select{width:100%}
       New here? Create an account
     </button>
   </form>
+
+  <section id="verificationPanel" class="stack" hidden aria-labelledby="verifyHeading">
+    <p class="small">Step 3 of 4 · Verify email</p>
+    <h3 id="verifyHeading">Check your email</h3>
+    <p id="verificationEmail"></p>
+    <p class="small">Open the verification email from Firebase/Mango. Either click its verification link, or copy the link and paste it below. You can also paste its one-time code (the oobCode in the link).</p>
+    <form id="verifyForm" class="stack">
+      <label>Verification link or code
+        <input id="verifyCode" type="text" autocomplete="off" spellcheck="false" placeholder="Paste your email link or code" required maxlength="4096">
+      </label>
+      <button id="verifySubmit" class="primary" type="submit">Verify code / link</button>
+    </form>
+    <button id="verifyCheck" class="primary" type="button">I clicked the email link — continue</button>
+    <button id="verifyResend" type="button">Send verification email again</button>
+    <button id="verifyLogout" type="button">Use another email / sign out</button>
+    <p class="small">Check spam or junk if the email does not appear. Mango will not create your player profile until your email is verified.</p>
+  </section>
 
   <div id="accountPanel" hidden>
     <p id="accountInfo"></p>
@@ -753,6 +742,11 @@ let me = null;
 let myName = null;
 let profileTicket = 0;
 let signup = false;
+let accountStep = 1;
+let verificationUser = null;
+let verificationSentAt = 0;
+let authStateGeneration = 0;
+let handleAuthUser = async () => {};
 let accountBusy = false;
 let deleting = false;
 let tab = "home";
@@ -1353,7 +1347,7 @@ function controls() {
   set("openResetAccount", !ready || !myName || accountBusy || thinking || loading ||
     friendSending || schoolSending || suggestSending || opening);
 
-  ["submitAccount", "switchMode", "reset", "saveProfile", "saveRealName"].forEach(id => {
+  ["submitAccount", "switchMode", "reset", "saveProfile", "saveRealName", "editEmail", "verifySubmit", "verifyCheck", "verifyResend", "verifyLogout"].forEach(id => {
     set(id, accountBusy || !auth || deleting);
   });
 
@@ -1413,25 +1407,15 @@ function locationFields(target, prefix) {
   }
 }
 
-locationFields("signupLocation", "signup");
 locationFields("profileLocation", "profile");
 locationFields("resetAccountLocation", "resetAccount");
 
 function requiredFields() {
-  for (const prefix of ["signup", "profile"]) {
-    const needed = prefix === "signup"
-      ? signup && !me
-      : !!me && !myName;
-
-    for (const type of ["City", "School"]) {
-      $(prefix + type).required = needed;
-      $(prefix + "Other" + type).required =
-        needed && $(prefix + type).value === "other";
-    }
+  const needed = !!me && !myName;
+  for (const type of ["City", "School"]) {
+    $("profile" + type).required = needed;
+    $("profileOther" + type).required = needed && $("profile" + type).value === "other";
   }
-
-  $("signupUsername").required = signup && !me;
-  $("signupRealName").required = signup && !me;
 }
 
 function locations(prefix) {
@@ -1465,31 +1449,28 @@ function fillLocations(prefix, data) {
 }
 
 // Account dialog.
+function showAccountStep(step) {
+  accountStep = step;
+  $("accountStep").textContent = "Step " + step + " of " + (signup ? 4 : 2) + " · " + (step === 1 ? "Email" : "Password");
+  $("email").readOnly = step === 2;
+  $("editEmail").hidden = step === 1;
+  $("passwordStep").hidden = step === 1;
+  $("password").disabled = step === 1;
+  $("password").required = step === 2;
+  $("submitAccount").textContent = step === 1 ? "Continue" : signup ? "Create account and send verification" : "Sign in";
+  $("reset").hidden = signup || step === 1;
+}
 function signupMode(value) {
   signup = value;
-  $("signupFields").hidden = !value;
-
-  $("accountHeading").textContent = value
-    ? "Create your Mango account"
-    : "Sign in to Mango";
-
-  $("submitAccount").textContent = value
-    ? "Create account"
-    : "Sign in";
-
-  $("switchMode").textContent = value
-    ? "Already have an account? Sign in"
-    : "New here? Create an account";
-
-  $("reset").hidden = value;
+  $("accountHeading").textContent = value ? "Create your Mango account" : "Sign in to Mango";
+  $("switchMode").textContent = value ? "Already have an account? Sign in" : "New here? Create an account";
+  $("password").value = "";
   $("password").minLength = value ? 6 : 1;
-  $("password").autocomplete = value
-    ? "new-password"
-    : "current-password";
-
+  $("password").autocomplete = value ? "new-password" : "current-password";
+  showAccountStep(1);
   requiredFields();
 }
-
+$("editEmail").onclick = () => { $("password").value = ""; showAccountStep(1); $("email").focus(); };
 $("switchMode").onclick = () => signupMode(!signup);
 $("accountButton").onclick = () => $("accountDialog").showModal();
 $("closeAccount").onclick = () => $("accountDialog").close();
@@ -2623,6 +2604,8 @@ function authError(error) {
       "This email has an account. Try signing in.",
     "auth/invalid-email":
       "Enter a valid email address.",
+    "auth/invalid-action-code": "This code is invalid or already used. If you clicked the email link, press Continue.",
+    "auth/expired-action-code": "This verification code expired. Request a new email.",
     "auth/weak-password":
       "Choose a stronger password with at least 6 characters.",
     "auth/operation-not-allowed":
@@ -2653,66 +2636,70 @@ async function accountAction(action) {
   }
 }
 
+async function sendVerification(user) {
+  if (!user || auth.currentUser?.uid !== user.uid) throw Error("Sign in again to verify your email.");
+  if (Date.now() - verificationSentAt < 60000) throw Error("Please wait one minute before sending another verification email.");
+  await A.sendEmailVerification(user);
+  verificationSentAt = Date.now();
+  $("accountStatus").textContent = "Verification email sent. Check your inbox or spam folder.";
+}
+async function completeVerification() {
+  const user = verificationUser;
+  if (!user || auth.currentUser?.uid !== user.uid) throw Error("Sign in again to verify your email.");
+  await A.reload(user);
+  if (!user.emailVerified) throw Error("Your email is not verified yet. Open the email link or enter its code.");
+  await A.getIdToken(user, true);
+  await handleAuthUser(user);
+  $("accountStatus").textContent = myName ? "Email verified. Welcome to Mango!" : "Email verified! Step 4 of 4: choose your Mango ID and first name below.";
+}
 $("accountForm").onsubmit = event => {
   event.preventDefault();
-
-  const creating = signup;
-  const email = $("email").value.trim();
-  const password = $("password").value;
-  const name = normalize($("signupUsername").value);
-  const realName = cleanRealName($("signupRealName").value);
-  const { city, school } = locations("signup");
-
-  if (creating && (!validName(name) || !validRealName(realName) || !city || !school)) {
-    $("accountStatus").textContent =
-      "Choose a valid username, real first name, city, and school.";
+  if (accountStep === 1) {
+    if (!$("email").reportValidity()) return;
+    showAccountStep(2);
+    $("password").focus();
+    $("accountStatus").textContent = signup ? "Choose your password." : "Enter your password.";
     return;
   }
-
+  const creating = signup;
+  const email = $("email").value.trim(), password = $("password").value;
   accountAction(async () => {
-    if (!creating) {
-      const result = await A.signInWithEmailAndPassword(auth, email, password);
-      if (validRealName(result.user.displayName)) $("accountDialog").close();
-      else {
-        refreshRealNameForm(true);
-        $("accountStatus").textContent = "Add your first name to send friend and school messages.";
-      }
-      return;
-    }
-
-    const taken = await F.getDoc(
-      F.doc(db, "usernames", name)
-    );
-
-    if (taken.exists()) throw Error("That username is taken.");
-
-    const result = await A.createUserWithEmailAndPassword(
-      auth,
-      email,
-      password
-    );
-
-    try {
-      await saveProfile(result.user.uid, name, city, school);
-      await saveRealName(result.user, realName);
-      $("accountStatus").textContent =
-        "Welcome! Your Mango ID is @" + name;
-    } catch (error) {
-      if (me?.uid === result.user.uid) {
-        $("profileUsername").value = name;
-        $("accountRealName").value = realName;
-        refreshRealNameForm(true);
-        fillLocations("profile", { city, school });
-        $("profileForm").hidden = false;
-      }
-
-      $("accountStatus").textContent =
-        "Your login was created, but your Mango ID was not saved: " +
-        error.message + " Complete the form below.";
+    const result = creating ? await A.createUserWithEmailAndPassword(auth, email, password) : await A.signInWithEmailAndPassword(auth, email, password);
+    await handleAuthUser(result.user);
+    if (verificationUser?.uid === result.user.uid) {
+      await sendVerification(result.user);
+    } else if (!creating && me?.uid === result.user.uid && myName && validRealName(result.user.displayName)) {
+      $("accountDialog").close();
     }
   });
 };
-
+$("verifyForm").onsubmit = event => {
+  event.preventDefault();
+  accountAction(async () => {
+    const user = verificationUser;
+    if (!user || auth.currentUser?.uid !== user.uid) throw Error("Sign in again to verify your email.");
+    const input = $("verifyCode").value.trim();
+    let code = input;
+    if (/^https?:\/\//i.test(input)) {
+      const url = new URL(input);
+      if (url.searchParams.get("mode") !== "verifyEmail") throw Error("Paste the email verification link, not a password reset link.");
+      code = url.searchParams.get("oobCode") || "";
+    }
+    if (!code || !/^[A-Za-z0-9_-]+$/.test(code)) throw Error("That verification link or code is invalid.");
+    const info = await A.checkActionCode(auth, code);
+    if (info.operation !== "VERIFY_EMAIL" || info.data.email?.toLowerCase() !== user.email?.toLowerCase()) throw Error("This verification code does not match your account.");
+    if (auth.currentUser?.uid !== user.uid) throw Error("Your account changed. Sign in again.");
+    await A.applyActionCode(auth, code);
+    $("verifyCode").value = "";
+    await completeVerification();
+  });
+};
+$("verifyCheck").onclick = () => accountAction(completeVerification);
+$("verifyResend").onclick = () => accountAction(() => sendVerification(verificationUser));
+$("verifyLogout").onclick = () => accountAction(async () => {
+  await A.signOut(auth);
+  $("accountStatus").textContent = "Signed out. You can use a different email.";
+});
 $("realNameForm").onsubmit = event => {
   event.preventDefault();
   if (!me) return;
@@ -3108,9 +3095,22 @@ try {
   auth = A.getAuth(app);
   db = F.getFirestore(app);
 
-  A.onAuthStateChanged(auth, async user => {
+  async function handleAuthUserInner(user) {
+    const generation = ++authStateGeneration;
+    let allowed = !!user?.emailVerified;
+    // Grandfather existing Mango profiles; new users must verify before creating one.
+    if (user && !allowed) {
+      try {
+        const existing = await F.getDocFromServer(F.doc(db, "userProfiles", user.uid));
+        allowed = existing.exists();
+      } catch {}
+    }
+    if (generation !== authStateGeneration || auth.currentUser?.uid !== user?.uid) return;
+    const previousPending = verificationUser?.uid;
+    verificationUser = user && !allowed ? user : null;
+    if (previousPending !== verificationUser?.uid) verificationSentAt = 0;
+    user = allowed ? user : null;
     const changed = me?.uid !== user?.uid;
-
     me = user;
     social?.reset(me,null);
     extras?.reset(me,null);
@@ -3120,10 +3120,18 @@ try {
     resetSchool();
 
     $("accountButton").disabled = false;
-    $("accountButton").textContent = me ? "Account" : "Sign in";
-    $("accountForm").hidden = !!me;
+    $("accountButton").textContent = me ? "Account" : verificationUser ? "Verify email" : "Sign in";
+    $("accountForm").hidden = !!me || !!verificationUser;
+    $("verificationPanel").hidden = !verificationUser;
     $("accountPanel").hidden = !me;
-    refreshRealNameForm(!!me && !signup);
+    if (verificationUser) {
+      $("accountHeading").textContent = "Verify your Mango email";
+      $("verificationEmail").textContent = "Email: " + verificationUser.email;
+      $("verifyCode").value = "";
+      if (!$("accountDialog").open) $("accountDialog").showModal();
+    }
+    if (me) $("accountHeading").textContent = "Your Mango account";
+    refreshRealNameForm(!!me);
     $("profileForm").hidden = true;
     $("savedProfile").textContent = "";
     $("password").value = "";
@@ -3134,10 +3142,10 @@ try {
 
     $("accountStatus").textContent = me
       ? "You are signed in!"
-      : "Sign in or create an account.";
+      : verificationUser ? "Verify your email to continue." : "Sign in or create an account.";
 
     if (!me) {
-      signupMode(false);
+      if (!verificationUser) signupMode(false);
       $("suggestDialog").close();
       $("suggestText").value = "";
     }
@@ -3180,7 +3188,19 @@ try {
         }
       }
     }
-  });
+  }
+  let authTask = Promise.resolve(), authKey = null;
+  handleAuthUser = user => {
+    const key = user ? user.uid + ":" + user.emailVerified : "signed-out";
+    if (key === authKey) return authTask;
+    authKey = key;
+    authTask = handleAuthUserInner(user).catch(error => {
+      if (authKey === key) authKey = null;
+      $("accountStatus").textContent = authError(error);
+    });
+    return authTask;
+  };
+  A.onAuthStateChanged(auth, handleAuthUser);
 } catch {
   $("accountButton").disabled = false;
   $("accountButton").textContent = "Sign in";
