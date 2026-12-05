@@ -3,8 +3,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function verifiedEmail() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    // Existing player profiles are retained. New profiles require verification.
     function signedIn() {
-      return request.auth != null;
+      return request.auth != null && (
+        verifiedEmail() ||
+        exists(/databases/$(database)/documents/userProfiles/$(request.auth.uid))
+      );
     }
 
     function registered(data, uid) {
@@ -61,10 +69,11 @@ service cloud.firestore {
     }
 
     match /userProfiles/{uid} {
-      allow read: if signedIn()
+      // Allow an authenticated user to check only their own profile for legacy access.
+      allow get: if request.auth != null
         && request.auth.uid == uid;
 
-      allow create: if signedIn()
+      allow create: if verifiedEmail()
         && request.auth.uid == uid
         && validProfile(request.resource.data, uid)
         && request.resource.data.createdAt == request.time;
@@ -192,7 +201,7 @@ service cloud.firestore {
     }
 
     // Mango Social: presence, parties, chat and voice signaling.
-    function mangoSocialSignedIn() { return request.auth != null; }
+    function mangoSocialSignedIn() { return signedIn(); }
     function mangoSocialContact(other) {
       return mangoSocialSignedIn() && (
         request.auth.uid == other ||
@@ -284,7 +293,7 @@ service cloud.firestore {
     }
 
     // Mango Hub: opt-in public profiles, rankings, safety, sessions and groups.
-    function mangoHubSigned() { return request.auth != null; }
+    function mangoHubSigned() { return signedIn(); }
     function mangoHubOwner(uid) { return mangoHubSigned() && request.auth.uid == uid; }
     function mangoHubName(name, uid) {
       return name is string && name.matches('^[a-z0-9_]{3,20}$') &&
