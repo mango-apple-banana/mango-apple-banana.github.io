@@ -2795,6 +2795,7 @@ async function finishLoginLink(email, remember) {
   cleanLoginURL();
   $("loginLinkPanel").hidden = true;
   await handleAuthUser(result.user);
+  if (auth.currentUser?.uid !== result.user.uid || me?.uid !== result.user.uid) return;
   $("accountStatus").textContent = myName ? "Welcome back to Mango!" : "Email verified! Finish creating your Mango profile.";
   if (myName && validRealName(result.user.displayName)) $("accountDialog").close();
 }
@@ -3241,9 +3242,24 @@ try {
   const app = appSDK.initializeApp(firebaseConfig);
   auth = A.getAuth(app);
   db = F.getFirestore(app);
+  let mangoAdmin = null;
+  try {
+    const {installMangoAdmin} = await import("./mango-admin.js?v=1");
+    mangoAdmin = installMangoAdmin({auth,A,F,db});
+  } catch (error) { console.warn("Mango moderation could not load", error); }
 
   async function handleAuthUserInner(user) {
     const generation = ++authStateGeneration;
+    if (user && mangoAdmin) {
+      const ban = await mangoAdmin.checkBan(user);
+      if (generation !== authStateGeneration || auth.currentUser?.uid !== user.uid) return;
+      if (ban) {
+        mangoAdmin.showBan(ban);
+        $("accountStatus").textContent = "This account is suspended. See the moderation notice.";
+        await A.signOut(auth);
+        return;
+      }
+    }
     let allowed = !!user?.emailVerified;
     // Grandfather existing Mango profiles; new users must verify before creating one.
     if (user && !allowed) {
@@ -3263,6 +3279,7 @@ try {
     user = allowed ? user : null;
     const changed = me?.uid !== user?.uid;
     me = user;
+    mangoAdmin?.bind(me);
     social?.reset(me,null);
     extras?.reset(me,null);
     if (changed || noticeUid !== (user?.uid || null)) resetNotices(user?.uid || null);
