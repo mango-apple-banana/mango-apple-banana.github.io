@@ -3244,7 +3244,7 @@ try {
   db = F.getFirestore(app);
   let mangoAdmin = null;
   try {
-    const {installMangoAdmin} = await import("./mango-admin.js?v=1");
+    const {installMangoAdmin} = await import("./mango-admin.js?v=2");
     mangoAdmin = installMangoAdmin({auth,A,F,db});
   } catch (error) { console.warn("Mango moderation could not load", error); }
 
