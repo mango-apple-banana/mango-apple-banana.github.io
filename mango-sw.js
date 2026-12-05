@@ -1,5 +1,5 @@
-const CACHE="mango-workspace-v1";
-const FILES=["mango-lab.html","mango-lab.css?v=1","mango-lab-core.js?v=1","mango-lab-games.js?v=1","mango-lab-studio.js?v=1","mango-lab-media.js?v=1","mango-lab-extra.js?v=1"].map(p=>new URL(p,self.registration.scope).href);
+const CACHE="mango-workspace-v2";
+const FILES=["mango-lab.html","mango-lab.css?v=1","mango-lab-core.js?v=1","mango-lab-games.js?v=1","mango-lab-studio.js?v=1","mango-lab-media.js?v=1","mango-lab-extra.js?v=1","mango-expansion-games.js?v=1","mango-expansion-desktop.js?v=1","mango-expansion-community.js?v=1","mango-expansion-study.js?v=1"].map(p=>new URL(p,self.registration.scope).href);
 const OFFLINE=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mango — offline</title><style>body{background:#212121;color:#eee;font:18px system-ui;text-align:center;padding:20vh 24px}a{color:#ffbe55}</style><h1>🥭 Mango</h1><p>You're offline. Your social features need a connection.</p><p><a href="./mango-lab.html">Open offline Workspace</a></p><button onclick="location.reload()">Try again</button></html>`;
 self.addEventListener("install",e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(FILES);await self.skipWaiting()})()));
 self.addEventListener("activate",e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith("mango-workspace-")&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
