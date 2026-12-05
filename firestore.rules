@@ -7,9 +7,28 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email_verified == true;
     }
 
+    // Only project owners can provision an administrator in the Firebase console.
+    function notBanned(uid) {
+      let ban = /databases/$(database)/documents/mangoBans/$(uid);
+      return !exists(ban) || (
+        get(ban).data.permanent == false &&
+        get(ban).data.until is timestamp &&
+        get(ban).data.until <= request.time
+      );
+    }
+    function isMangoAdmin() {
+      return verifiedEmail() && notBanned(request.auth.uid)
+        && exists(/databases/$(database)/documents/mangoAdmins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/mangoAdmins/$(request.auth.uid)).data.enabled == true;
+    }
+    function canModerate(uid) {
+      return isMangoAdmin() && uid != request.auth.uid
+        && !exists(/databases/$(database)/documents/mangoAdmins/$(uid));
+    }
+
     // Existing player profiles are retained. New profiles require verification.
     function signedIn() {
-      return request.auth != null && (
+      return request.auth != null && notBanned(request.auth.uid) && (
         verifiedEmail() ||
         exists(/databases/$(database)/documents/userProfiles/$(request.auth.uid))
       );
@@ -70,11 +89,12 @@ service cloud.firestore {
 
     match /userProfiles/{uid} {
       // Allow an authenticated user to check only their own profile for legacy access.
-      allow get: if request.auth != null
-        && request.auth.uid == uid;
+      allow get: if (request.auth != null && request.auth.uid == uid && notBanned(uid))
+        || isMangoAdmin();
+      allow list: if isMangoAdmin();
 
       allow create: if verifiedEmail()
-        && request.auth.uid == uid
+        && request.auth.uid == uid && notBanned(uid)
         && validProfile(request.resource.data, uid)
         && request.resource.data.createdAt == request.time;
 
@@ -214,8 +234,8 @@ service cloud.firestore {
         get(/databases/$(database)/documents/usernames/$(name)).data.uid == user;
     }
     match /mangoPresence/{user} {
-      allow get: if mangoSocialContact(user);
-      allow list: if false;
+      allow get: if mangoSocialContact(user) || isMangoAdmin();
+      allow list: if isMangoAdmin();
       allow create, update: if mangoSocialSignedIn() && request.auth.uid == user &&
         request.resource.data.keys().hasOnly(['username','status','game','updatedAt']) &&
         mangoSocialName(request.resource.data.username, user) &&
@@ -339,10 +359,12 @@ service cloud.firestore {
       allow create: if mangoHubSigned() &&
         request.resource.data.keys().hasOnly(['reporter','target','reason','at']) &&
         request.resource.data.reporter == request.auth.uid &&
-        request.resource.data.target is string && request.resource.data.target != request.auth.uid &&
+        request.resource.data.target is string && request.resource.data.target.size() > 0 &&
+        request.resource.data.target.size() <= 128 && request.resource.data.target != request.auth.uid &&
         request.resource.data.reason is string && request.resource.data.reason.size() > 0 &&
         request.resource.data.reason.size() <= 500 && request.resource.data.at == request.time;
-      allow read, update, delete: if false;
+      allow read: if isMangoAdmin();
+      allow update, delete: if false;
     }
     match /mangoSessions/{uid} {
       allow get: if mangoHubOwner(uid);
@@ -407,6 +429,56 @@ service cloud.firestore {
           request.resource.data.text.size() <= 1000 && request.resource.data.at == request.time;
         allow update, delete: if false;
       }
+    }
+
+    // Mango moderation. Administrator roles are NEVER client-writable.
+    match /mangoAdmins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+    match /mangoBans/{uid} {
+      allow get: if (request.auth != null && request.auth.uid == uid) || isMangoAdmin();
+      allow list: if isMangoAdmin();
+      allow create, update: if canModerate(uid) &&
+        request.resource.data.keys().hasOnly(['permanent','until','reason','by','at']) &&
+        request.resource.data.permanent is bool &&
+        ((request.resource.data.permanent == true && request.resource.data.until == null) ||
+         (request.resource.data.permanent == false && request.resource.data.until is timestamp &&
+          request.resource.data.until > request.time)) &&
+        request.resource.data.reason is string &&
+        request.resource.data.reason.size() >= 1 && request.resource.data.reason.size() <= 500 &&
+        request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+      allow delete: if canModerate(uid);
+    }
+    match /mangoWarnings/{uid}/items/{warning} {
+      allow read: if (request.auth != null && request.auth.uid == uid) || isMangoAdmin();
+      allow create: if canModerate(uid) &&
+        request.resource.data.keys().hasOnly(['text','by','at']) &&
+        request.resource.data.text is string &&
+        request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 500 &&
+        request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+    match /mangoReportReviews/{id} {
+      allow read: if isMangoAdmin();
+      allow create, update: if isMangoAdmin() &&
+        exists(/databases/$(database)/documents/mangoReports/$(id)) &&
+        request.resource.data.keys().hasOnly(['status','note','by','at']) &&
+        request.resource.data.status in ['reviewed','dismissed'] &&
+        request.resource.data.note is string && request.resource.data.note.size() <= 500 &&
+        request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+      allow delete: if false;
+    }
+    match /mangoModerationLog/{id} {
+      allow read: if isMangoAdmin();
+      allow create: if isMangoAdmin() &&
+        request.resource.data.keys().hasOnly(['action','target','detail','by','at']) &&
+        request.resource.data.action in ['ban','unban','warning','report-reviewed','report-dismissed','remove-access'] &&
+        request.resource.data.target is string && request.resource.data.target.size() > 0 &&
+        request.resource.data.target.size() <= 128 &&
+        request.resource.data.detail is string && request.resource.data.detail.size() <= 500 &&
+        request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+      allow update, delete: if false;
     }
   }
 }
