@@ -33,6 +33,15 @@ export function installMangoAdmin({auth,A,F,db}) {
   document.querySelector("header").after(banner);
   const adminButton=button("🛡 Admin",()=>open());adminButton.id="maAdminButton";adminButton.hidden=true;
   document.querySelector("#accountButton").before(adminButton);
+  const security=E("section");security.id="maAccountSecurity";security.hidden=true;
+  security.style.cssText="border:1px solid #8887;border-radius:12px;padding:12px;margin:12px 0;overflow-wrap:anywhere";
+  const uidLine=E("p","","small"),emailLine=E("p","","small"),roleLine=E("p","","small"),securityMessage=E("p","","small");
+  const copyUID=button("Copy my User UID",async()=>{try{await navigator.clipboard.writeText(auth.currentUser?.uid||"");securityMessage.textContent="User UID copied.";}catch{securityMessage.textContent="Copy the User UID shown above.";}});
+  const verifyEmail=button("Send verification email",()=>sendAdminVerification());
+  const refreshRole=button("Refresh account access",()=>refreshAccess());
+  verifyEmail.hidden=true;
+  security.append(E("strong","Account security"),uidLine,emailLine,roleLine,copyUID,verifyEmail,refreshRole,securityMessage);
+  document.querySelector("#accountInfo").after(security);
   const dialog=E("dialog");dialog.id="maDialog";dialog.setAttribute("aria-label","Mango administration");
   const heading=E("div",null,"maHead");heading.append(E("h2","🛡 Mango Admin"),button("Close",()=>dialog.close()));
   const subtitle=E("p","Owner-only moderation • permissions are checked by Firestore","small");
@@ -41,6 +50,7 @@ export function installMangoAdmin({auth,A,F,db}) {
   status.setAttribute("role","status");
   dialog.append(heading,subtitle,stats,tabs,status,content);document.body.append(dialog);
   let owner="", permitted=false, stops=[], epoch=0, viewToken=0, tab="users", busy=false;
+  let roleEnabled=false,accessBusy=false,checkedInitialEmail=false,verificationSentAt=0;
   let profiles=[], bans=new Map(), presence=new Map(), queryText="", cursor=null;
   let knownCounts={profiles:"—",active:"—",reports:"—"};
   const reportError=e=>{status.textContent=e?.message||String(e);status.className="maError";};
@@ -53,19 +63,69 @@ export function installMangoAdmin({auth,A,F,db}) {
     try{const d=(await F.getDocFromServer(doc("mangoBans",user.uid))).data();return activeBan(d)?d:null;}catch{return null;}
   }
   function showBan(b){const d=document.querySelector("#accountDialog");if(d?.open)d.close();showBanner("Mango access suspended ("+banLabel(b)+"). Reason: "+(b.reason||"Moderation action")+". Online account features are unavailable.");}
+  function updateSecurity(user){
+    if(!user)return;
+    uidLine.textContent="User UID: "+user.uid;
+    emailLine.textContent="Email verification: "+(user.emailVerified?"Verified ✓":"Not verified");
+    verifyEmail.hidden=!!user.emailVerified;
+    permitted=roleEnabled&&user.emailVerified===true;
+    adminButton.hidden=!permitted;
+    if(!permitted&&dialog.open)dialog.close();
+    roleLine.textContent=roleEnabled?(permitted?"Administrator access: enabled ✓":"Administrator role found — verify your email to unlock it."):"Administrator access: not assigned";
+  }
+  function acceptRole(snap,user){
+    if(snap.metadata.fromCache){roleEnabled=false;updateSecurity(user);roleLine.textContent="Administrator access: waiting for Firebase server";return;}
+    roleEnabled=snap.data()?.enabled===true;
+    updateSecurity(user);
+    if(snap.exists()&&!roleEnabled)roleLine.textContent="Administrator document exists, but enabled must be boolean true.";
+  }
+  function roleError(error,user){
+    roleEnabled=false;updateSecurity(user);
+    roleLine.textContent=error?.code==="permission-denied"?"Administrator access: Firestore rules denied the role check. Publish the latest Mango rules.":"Administrator access: could not check role ("+(error?.code||"connection error")+")";
+  }
+  async function refreshAccess(silent=false){
+    const user=auth.currentUser;
+    if(!user||user.uid!==owner||accessBusy)return;
+    const expected=owner;accessBusy=true;refreshRole.disabled=true;
+    if(!silent)securityMessage.textContent="Checking account and administrator permissions…";
+    try{
+      await A.reload(user);await A.getIdToken(user,true);
+      if(auth.currentUser?.uid!==expected||owner!==expected)return;
+      const snap=await F.getDocFromServer(doc("mangoAdmins",expected));
+      if(auth.currentUser?.uid!==expected||owner!==expected)return;
+      acceptRole(snap,user);
+      if(!silent||permitted)securityMessage.textContent=permitted?"Administrator access active. Look for the Admin button.":user.emailVerified?"Account status refreshed.":"Check your inbox, click the verification link, then refresh account access.";
+    }catch(error){if(owner===expected&&auth.currentUser?.uid===expected){roleError(error,user);securityMessage.textContent=error?.message||"Could not refresh account information.";}}
+    finally{accessBusy=false;refreshRole.disabled=false;}
+  }
+  async function sendAdminVerification(){
+    const user=auth.currentUser;
+    if(!user||user.uid!==owner)return;
+    if(user.emailVerified){await refreshAccess();return;}
+    if(Date.now()-verificationSentAt<60000){securityMessage.textContent="Wait one minute before requesting another verification email.";return;}
+    verifyEmail.disabled=true;
+    try{await A.sendEmailVerification(user);if(owner!==user.uid)return;verificationSentAt=Date.now();securityMessage.textContent="Verification email sent. Click its link and return to Mango.";}
+    catch(error){securityMessage.textContent=error?.message||"Could not send the verification email.";}
+    finally{verifyEmail.disabled=false;}
+  }
+  window.addEventListener("focus",()=>{if(roleEnabled&&!auth.currentUser?.emailVerified)refreshAccess(true);});
   function bind(user){
     const next=user?.uid||"";
     if(owner===next&&stops.length)return;
-    stops.forEach(stop=>stop());stops=[];owner=next;permitted=false;adminButton.hidden=true;epoch++;viewToken++;
+    stops.forEach(stop=>stop());stops=[];owner=next;permitted=false;roleEnabled=false;checkedInitialEmail=false;verificationSentAt=0;adminButton.hidden=true;epoch++;viewToken++;
     if(dialog.open)dialog.close();
+    security.hidden=!user;
     if(!user)return;
+    securityMessage.textContent="";
+    updateSecurity(user);
+    roleLine.textContent="Administrator access: checking…";
     banner.hidden=true;
     const token=epoch, current=()=>token===epoch&&auth.currentUser?.uid===user.uid;
     stops.push(F.onSnapshot(doc("mangoAdmins",user.uid),{includeMetadataChanges:true},snap=>{
       if(!current())return;
-      permitted=!snap.metadata.fromCache&&snap.data()?.enabled===true&&auth.currentUser?.emailVerified===true;
-      adminButton.hidden=!permitted;if(!permitted&&dialog.open)dialog.close();
-    },()=>{if(current()){permitted=false;adminButton.hidden=true;if(dialog.open)dialog.close();}}));
+      acceptRole(snap,auth.currentUser);
+      if(roleEnabled&&!auth.currentUser?.emailVerified&&!checkedInitialEmail){checkedInitialEmail=true;refreshAccess(true);}
+    },error=>{if(current())roleError(error,auth.currentUser);}));
     stops.push(F.onSnapshot(doc("mangoBans",user.uid),snap=>{
       if(!current()||snap.metadata.fromCache)return;
       const b=snap.data();if(activeBan(b)){showBan(b);A.signOut(auth).catch(()=>{});}
