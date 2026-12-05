@@ -32,6 +32,7 @@
     function heading(text){const h=document.createElement('p');h.textContent=text;host.append(h);return h;}
     function button(text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;host.append(b);return b;}
     function golf() {
+      let roundId=crypto.randomUUID();
       show('⛳ Mango Mini Golf');
       const info=heading('Drag backward from the ball and release to shoot. Complete all 5 holes!');
       const replay=button('↻ Restart course',golf);
@@ -60,7 +61,7 @@
         if(ball.y<30+r||ball.y>410-r){ball.y=Math.max(30+r,Math.min(410-r,ball.y));ball.vy*=-.72;}
         for(const [x,y,w,h] of levels[level].walls){let cx=Math.max(x,Math.min(x+w,ball.x)),cy=Math.max(y,Math.min(y+h,ball.y));if(Math.hypot(ball.x-cx,ball.y-cy)<r){const oldCx=Math.max(x,Math.min(x+w,oldX)),oldCy=Math.max(y,Math.min(y+h,oldY));const hitX=Math.abs(oldX-oldCx)>Math.abs(oldY-oldCy);if(hitX){ball.x=oldX;ball.vx*=-.7;}else{ball.y=oldY;ball.vy*=-.7;}}}
         const [hx,hy]=levels[level].hole;
-        if(Math.hypot(ball.x-hx,ball.y-hy)<15&&Math.hypot(ball.vx,ball.vy)<4){done=true;total+=strokes;ball.vx=ball.vy=0; info.textContent=level===4?`🏆 Course complete! Total strokes: ${total}`:`✅ Hole ${level+1} complete in ${strokes} strokes!`;const next=button(level===4?'Play again':'Next hole →',()=>{next.remove();if(level===4){level=0;total=0;}else level++;reset();});}
+        if(Math.hypot(ball.x-hx,ball.y-hy)<15&&Math.hypot(ball.vx,ball.vy)<4){done=true;total+=strokes;ball.vx=ball.vy=0; info.textContent=level===4?`🏆 Course complete! Total strokes: ${total}`:`✅ Hole ${level+1} complete in ${strokes} strokes!`;if(level===4)window.dispatchEvent(new CustomEvent('mango:win',{detail:{game:'Mini Golf',id:'golf:'+roundId}}));const next=button(level===4?'Play again':'Next hole →',()=>{next.remove();if(level===4){level=0;total=0;roundId=crypto.randomUUID();}else level++;reset();});}
       }
       function draw(){
         ctx.fillStyle='#23854b';ctx.fillRect(0,0,780,440);ctx.fillStyle='#61b762';ctx.fillRect(30,30,720,380);
@@ -74,6 +75,7 @@
       cleanup=()=>{cancelAnimationFrame(raf);};
     }
     function mines() {
+      const roundId=crypto.randomUUID();
       show('💣 Mango Minesweeper');
       const info=heading('Left-click to reveal. Right-click to place a flag. On touchscreens use Flag mode.');
       let mode='reveal'; const toggle=button('🚩 Flag mode: OFF',()=>{mode=mode==='reveal'?'flag':'reveal';toggle.textContent='🚩 Flag mode: '+(mode==='flag'?'ON':'OFF');});
@@ -83,7 +85,7 @@
       let cells=Array.from({length:w*h},()=>({mine:false,open:false,flag:false,count:0}));let started=false,ended=false;
       function neighbors(i){let x=i%w,y=Math.floor(i/w),out=[];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){let nx=x+dx,ny=y+dy;if((dx||dy)&&nx>=0&&nx<w&&ny>=0&&ny<h)out.push(ny*w+nx);}return out;}
       function plant(safe){let candidates=cells.map((_,i)=>i).filter(i=>i!==safe&&!neighbors(safe).includes(i));for(let k=0;k<bombs;k++){let z=Math.floor(Math.random()*candidates.length),i=candidates.splice(z,1)[0];cells[i].mine=true;}cells.forEach((c,i)=>c.count=neighbors(i).filter(n=>cells[n].mine).length);}
-      function open(i){const c=cells[i];if(c.open||c.flag||ended)return;if(!started){started=true;plant(i);}c.open=true;if(c.mine){ended=true;info.textContent='💥 Mine hit! Click New game to try again.';cells.forEach(x=>{if(x.mine)x.open=true;});draw();return;}if(c.count===0)neighbors(i).forEach(j=>{if(!cells[j].open)open(j);});if(cells.filter(x=>x.open).length===w*h-bombs){ended=true;info.textContent='🏆 You cleared the minefield!';}draw();}
+      function open(i){const c=cells[i];if(c.open||c.flag||ended)return;if(!started){started=true;plant(i);}c.open=true;if(c.mine){ended=true;info.textContent='💥 Mine hit! Click New game to try again.';cells.forEach(x=>{if(x.mine)x.open=true;});draw();return;}if(c.count===0)neighbors(i).forEach(j=>{if(!cells[j].open)open(j);});if(cells.filter(x=>x.open).length===w*h-bombs){ended=true;info.textContent='🏆 You cleared the minefield!';window.dispatchEvent(new CustomEvent('mango:win',{detail:{game:'Minesweeper',id:'mines:'+roundId}}));}draw();}
       function flag(i){if(ended||cells[i].open)return;cells[i].flag=!cells[i].flag;draw();}
       function draw(){const flags=cells.filter(x=>x.flag).length;if(!ended)info.textContent=`Mines: ${bombs} · Flags: ${flags} · ${mode==='flag'?'Tap a tile to flag':'Tap a tile to reveal'}`;board.replaceChildren();cells.forEach((c,i)=>{const b=document.createElement('button');b.className='mine-cell'+(c.open?' open':'')+(c.flag?' flag':'');b.setAttribute('aria-label',`Row ${Math.floor(i/w)+1}, column ${i%w+1}`);b.textContent=c.open?(c.mine?'💣':c.count||''):(c.flag?'🚩':'');if(c.open&&!c.mine&&c.count){b.style.color=['','#216bd5','#1d7b35','#da5039','#533ca4','#a83b41','#268a8e','#333','#666'][c.count];}b.onclick=()=>mode==='flag'?flag(i):open(i);b.oncontextmenu=e=>{e.preventDefault();flag(i);};board.append(b);});}
       draw();
