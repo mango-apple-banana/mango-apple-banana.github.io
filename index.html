@@ -304,6 +304,17 @@ label input,label select{width:100%}
 .update-tag.improvements{background:#293e52;color:#b6dcff}
 .update-tag.announcements{background:#503552;color:#f1c4fa}
 @media(max-width:650px){#updates{padding:20px 12px 36px}.update-post,.updates-intro{padding:17px}}
+
+#workspaceLink,.mango-workspace-link{display:inline-block;text-decoration:none;color:#171717;background:#ffbe55;border-radius:10px;padding:11px 14px;font-weight:650;white-space:nowrap}
+#mangoMore{position:relative}#mangoMore summary{list-style:none;cursor:pointer;background:#343434;color:#eee;border-radius:10px;padding:11px 14px;white-space:nowrap}
+#mangoMoreMenu{position:absolute;right:0;top:calc(100% + 8px);min-width:220px;max-width:90vw;padding:10px;background:#282828;border:1px solid #555;border-radius:14px;box-shadow:0 8px 30px #0007;z-index:110;display:grid;gap:6px}
+#mangoMoreMenu>button,#mangoMoreMenu>select{text-align:left;width:100%;max-width:100%}
+.mango-workspace-banner{max-width:1150px;margin:18px auto 26px;background:linear-gradient(100deg,#292b33,#423727);color:#fff;border:1px solid #806633;border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:16px 20px;flex-wrap:wrap}
+.mango-workspace-banner p{margin:5px 0;color:#ddd!important}
+#aiTools{margin:5px 0;font-size:13px}
+#aiTools .actions{flex-wrap:wrap}
+#aiTools button,#aiTools select{padding:7px 9px;font-size:12px}
+@media(max-width:600px){header{padding:9px;gap:5px}header .brand{width:100%}header button,#workspaceLink,#mangoMore summary{padding:8px;font-size:13px}#mangoMoreMenu{right:auto;left:0}}
 </style>
 </head>
 
@@ -312,7 +323,7 @@ label input,label select{width:100%}
 <header>
   <div class="brand">🥭 Mango</div>
   <button id="homeTab" aria-pressed="true">Home</button>
-  <button id="aiTab" aria-pressed="false">🤖 AI</button>
+  <button id="aiTab" aria-pressed="false" hidden>🤖 AI</button>
   <button id="friendsTab" aria-pressed="false">💬 Friends</button>
   <button id="schoolTab" aria-pressed="false">🏫 School</button>
   <button id="updatesTab" aria-pressed="false">📢 Updates</button>
@@ -320,6 +331,8 @@ label input,label select{width:100%}
   <button id="mangoNotifyButton" aria-label="Notifications" aria-haspopup="dialog">
     🔔 Alerts <span id="mangoNotifyBadge" hidden>0</span>
   </button>
+  <a id="workspaceLink" href="./mango-lab.html">🧰 Workspace</a>
+  <details id="mangoMore"><summary>More ▾</summary><div id="mangoMoreMenu"></div></details>
   <button id="accountButton" class="primary" disabled>Connecting…</button>
 </header>
 
@@ -344,6 +357,7 @@ label input,label select{width:100%}
 <section id="home">
   <h1>🥭 Welcome to Mango</h1>
   <p>Pick your assistant. Find your ideas, learn something, or just chat.</p>
+  <div class="mango-workspace-banner"><div><strong>✨ NEW · Mango Workspace</strong><p>Original arcade games, creative studio, media apps and a customizable desktop.</p></div><a class="mango-workspace-link" href="./mango-lab.html">Explore Workspace →</a></div>
   <div class="home-ai-grid" aria-label="AI assistants">
     <article class="home-ai-card" data-assistant="mango">
       <div class="fruit" aria-hidden="true">🥭</div>
@@ -437,7 +451,7 @@ label input,label select{width:100%}
       <button id="assistant-mix" aria-pressed="false">🥭🍌🍎 Mango, Banana, Apple</button>
     </div>
     <button id="newChat" disabled>＋ New chat</button>
-    <div id="aiList" class="list"></div>
+    <select id="aiFolderFilter" aria-label="Filter AI chat folders"><option value="">All folders</option></select><button id="aiFolderMove">📁 Move chat to folder</button><div id="aiList" class="list"></div>
     <p class="small">
       AI chats are saved for your account in this browser only.
       Clearing site data removes them.
@@ -453,7 +467,11 @@ label input,label select{width:100%}
     <div id="aiMessages" class="messages" role="log"
       aria-label="AI conversation" aria-live="polite"></div>
 
-    <form id="aiForm" class="composer">
+    <details id="aiTools"><summary>AI tools &amp; prompts</summary><div class="actions">
+  <button id="aiDictate">🎙 Voice typing</button><button id="aiRead">🔊 Read answer</button><button id="aiExport">↓ Export chat</button><button id="aiStyle">🎭 Custom personality</button>
+  <select id="aiPromptPreset" aria-label="Prompt template"><option value="">Choose a prompt</option><option value="Write an original story about ">Story</option><option value="Help me understand and write code for ">Coding</option><option value="Quiz me on ">Quiz</option><option value="Practice conversation in ">Language practice</option><option value="Analyze this chess position: ">Chess analysis</option></select>
+  </div><p class="small">Voice features depend on your browser. The current Mango model accepts text, not image inputs.</p></details>
+  <form id="aiForm" class="composer">
       <input id="aiInput" placeholder="Message Mango…"
         aria-label="Message Mango" maxlength="2000" required disabled>
       <button id="aiSend" disabled>Send ↑</button>
@@ -1735,14 +1753,19 @@ function renderAI() {
 
 function renderAIList() {
   $("aiList").replaceChildren();
-
-  for (const chat of chats) {
+  const filter=$("aiFolderFilter"), requested=filter.value;
+  const folders=[...new Set(chats.map(c=>typeof c.folder==="string"?c.folder:"").filter(Boolean))].sort();
+  filter.replaceChildren(new Option("All folders",""),...folders.map(f=>new Option(f,f)));
+  filter.value=folders.includes(requested)?requested:"";
+  const ordered=[...chats].sort((a,b)=>(a.folder||"").localeCompare(b.folder||""));
+  for (const chat of ordered) {
+    if(filter.value && chat.folder!==filter.value)continue;
     const row = document.createElement("div");
     row.className = "row" + (chat.id === activeId ? " active" : "");
 
     const button = document.createElement("button");
     button.className = "title";
-    button.textContent = chat.title;
+    button.textContent = (chat.folder ? "📁 "+chat.folder+" · " : "") + chat.title;
     button.title = chat.title;
     button.disabled = thinking || deleting;
 
@@ -1780,6 +1803,15 @@ function renderAIList() {
   }
 }
 
+$("aiFolderFilter").onchange=renderAIList;
+$("aiFolderMove").onclick=()=>{if(!me||thinking||deleting||!current())return;const f=prompt("Folder name (blank to remove)",current().folder||"");if(f!==null){current().folder=f.trim().slice(0,40);saveChats();$("aiFolderFilter").value="";renderAIList()}};
+$("aiExport").onclick=()=>{const chat=current();if(!me||!chat)return;const blob=new Blob([chat.messages.map(m=>m.role+": "+m.content).join("\n\n")],{type:"text/plain"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="mango-chat.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$("aiRead").onclick=()=>{const msg=current()?.messages.filter(m=>m.role==="assistant").at(-1);if(!msg||!window.speechSynthesis)return;window.speechSynthesis.cancel();window.speechSynthesis.speak(new SpeechSynthesisUtterance(msg.content))};
+$("aiDictate").onclick=()=>{if(!me||$("aiInput").disabled)return;const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){$("aiStatus").textContent="Voice typing is not supported by this browser.";return}try{const speech=new Speech();speech.lang=navigator.language;speech.onresult=e=>{$("aiInput").value=($("aiInput").value+" "+e.results[0][0].transcript).trim().slice(0,2000)};speech.onerror=()=>{$("aiStatus").textContent="Microphone unavailable or permission denied."};speech.start()}catch{$("aiStatus").textContent="Voice typing unavailable."}};
+const aiStyleKey=()=>chatKey()+"-style";
+const aiStyleText=()=>{try{return me?localStorage.getItem(aiStyleKey())||"":""}catch{return""}};
+$("aiStyle").onclick=()=>{if(!me)return;const v=prompt("Describe how you want the assistant to respond",aiStyleText());if(v!==null)try{localStorage.setItem(aiStyleKey(),v.trim().slice(0,500))}catch{}};
+$("aiPromptPreset").onchange=e=>{if(me&&!$("aiInput").disabled){$("aiInput").value=e.target.value;$("aiInput").focus()}e.target.value=""};
 $("newChat").onclick = () => {
   if (!me || thinking || deleting) return;
 
@@ -1867,7 +1899,7 @@ $("aiForm").onsubmit = async event => {
   const messages = [
     {
       role: "system",
-      content: responder.prompt + (extras?.preferences() ? "\nUser-supplied preferences (follow when relevant): " + extras.preferences() : "") + (extras ? "\nCurrent Mango game catalog: " + extras.gameList().join(", ") + ". Favorite games: " + extras.favorites().join(", ") : "")
+      content: responder.prompt + (aiStyleText() ? "\nUser requests this response style: "+aiStyleText() : "") + (extras?.preferences() ? "\nUser-supplied preferences (follow when relevant): " + extras.preferences() : "") + (extras ? "\nCurrent Mango game catalog: " + extras.gameList().join(", ") + ". Favorite games: " + extras.favorites().join(", ") : "")
     },
     ...fastHistory(chat.messages),
     { role: "user", content: text }
@@ -3691,6 +3723,9 @@ window.addEventListener("DOMContentLoaded", () => {
   render();
   if (!page.hidden) checkUpdates();
 })();
+</script>
+<script>
+(()=>{const header=document.querySelector("body > header"),menu=document.getElementById("mangoMoreMenu"),more=document.getElementById("mangoMore");if(!header||!menu||!more)return;const ids=["updatesTab","suggestTab","msStatusSelect","msPartyButton","mxHubButton","mxQuickTheme","installMango"];function tidy(){for(const id of ids){const e=document.getElementById(id);if(e&&e.parentElement===header)menu.append(e)}}window.addEventListener("DOMContentLoaded",()=>{tidy();new MutationObserver(tidy).observe(header,{childList:true})});menu.addEventListener("click",e=>{if(e.target.closest("button"))more.open=false});document.addEventListener("click",e=>{if(!more.contains(e.target))more.open=false});})();
 </script>
 </body>
 </html>
