@@ -12,8 +12,8 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 
 <script src="./mango-install.js" defer></script>
-<script src="./mango-games.js?v=chess-lobby-1" defer></script>
-<script src="./mango-mini-games.js?v=1" defer></script>
+<script src="./mango-games.js?v=hub-1" defer></script>
+<script src="./mango-mini-games.js?v=hub-1" defer></script>
 <script src="./moto-x3m-addons.js" defer></script>
   
 <style>
@@ -332,7 +332,7 @@ label input,label select{width:100%}
     <button id="mangoNotifyClear" disabled>Clear all</button>
   </div>
   <label>Filter alerts
-    <select id="mangoNoticeFilter"><option value="all">All alerts</option><option value="message">Messages</option><option value="friendRequest">Friend requests</option><option value="chess">Chess challenges</option><option value="party">Party invitations</option></select>
+    <select id="mangoNoticeFilter"><option value="all">All alerts</option><option value="message">Messages</option><option value="friendRequest">Friend requests</option><option value="chess">Chess challenges</option><option value="party">Party invitations</option><option value="group">Group invitations</option><option value="achievement">Achievements</option></select>
   </label>
   <div id="mangoNotifyList"></div>
   <button id="mangoNotifyDesktop" hidden>Enable desktop alerts</button>
@@ -639,8 +639,7 @@ label input,label select{width:100%}
 
   <p class="small">
     Suggest a game, request a feature, or report a problem.
-    Your suggestion is saved privately, and Mango tries to email
-    it with your username to the owner.
+    Your suggestion is saved privately in Mango's Firebase database for the project owner to review. It is not sent to an email service.
   </p>
 
   <form id="suggestForm" class="stack">
@@ -729,21 +728,23 @@ const $ = id => document.getElementById(id);
 
 let auth, A, db, F;
 let social = null;
+let extras = null;
 let noticeFilter = "all";
 function socialEvent(value) {
   const prefix = "[Mango social v1] ";
   if(typeof value !== "string" || !value.startsWith(prefix)) return null;
   try {
     const e = JSON.parse(value.slice(prefix.length));
-    return ["request","accept","decline","party"].includes(e.type) &&
+    return ["request","accept","decline","party","group"].includes(e.type) &&
       /^[a-f0-9-]{36}$/.test(e.id) ? e : null;
   } catch { return null; }
 }
 function socialDescription(e) {
-  return {request:"👥 Friend request — click to respond",accept:"👥 Friend request accepted",decline:"👥 Friend request declined",party:"🎉 Party invitation — click to join"}[e.type];
+  return {request:"👥 Friend request — click to respond",accept:"👥 Friend request accepted",decline:"👥 Friend request declined",party:"🎉 Party invitation — click to join",group:"👥 Private group invitation — click to join"}[e.type];
 }
 async function socialSend(id,text) {
   if(!me || deleting || !friendRooms.some(r=>r.id===id&&r.members.includes(me.uid))) throw Error("Conversation unavailable.");
+  if(extras?.blocked(friendRooms.find(r=>r.id===id)?.members.find(x=>x!==me.uid))) throw Error("Unblock this user first.");
   if(text.length>2000) throw Error("Message is too long.");
   await F.addDoc(F.collection(db,"friendRooms",id,"messages"),{sender:me.uid,text,createdAt:F.serverTimestamp()});
 }
@@ -813,7 +814,7 @@ function noticeIsVisible(kind, id) {
 }
 
 function renderNotices() {
-  const entries = noticeState?.entries || [];
+  const entries = (noticeState?.entries || []).filter(n=>!n.room||n.kind!=="friend"||!extras?.blocked(friendRooms.find(r=>r.id===n.room)?.members.find(x=>x!==me?.uid)));
   const unread = entries.filter(n => !n.read).length;
   $("mangoNotifyBadge").hidden = !unread;
   $("mangoNotifyBadge").textContent = unread > 99 ? "99+" : String(unread);
@@ -842,7 +843,7 @@ function renderNotices() {
     button.className = "mango-notice" + (n.read ? "" : " unread");
     const title = document.createElement("span");
     title.className = "mango-notice-title";
-    title.textContent = ({friendRequest:"👥 Friend request · ",chess:"♟ Chess · ",party:"🎉 Party · "}[n.category] || (n.kind === "friend" ? "💬 " : "🏫 ")) + n.label;
+    title.textContent = ({friendRequest:"👥 Friend request · ",chess:"♟ Chess · ",party:"🎉 Party · ",group:"👥 Group · ",achievement:"🏆 Achievement · "}[n.category] || (n.kind === "friend" ? "💬 " : "🏫 ")) + n.label;
     const body = document.createElement("span");
     body.textContent = n.text;
     const time = document.createElement("span");
@@ -876,6 +877,8 @@ function markVisibleNotices() {
 function openNotice(n) {
   if (!me || me.uid !== noticeUid || deleting) return;
   $("mangoNotifyDialog").close();
+  if(n.category==="achievement"){n.read=true;persistNotices();renderNotices();extras?.open("progress");return;}
+  if(n.category==="group"&&n.event?.id){n.read=true;persistNotices();renderNotices();extras?.openGroupInvite(n.event.id);return;}
   if (n.category === "party" && n.event?.id && social) {
     n.read=true;persistNotices();renderNotices();
     social.openParty(n.event.id).catch(error=>alert(error.message));return;
@@ -905,7 +908,7 @@ function showNoticeAlert(n) {
   if(social?.availability() === "dnd") return;
   if (document.visibilityState === "visible") {
     const toast = $("mangoNotifyToast");
-    toast.textContent = "🔔 " + ({friendRequest:"Friend request",party:"Party invitation",chess:"Chess update"}[n.category] || "New message") + " · View";
+    toast.textContent = "🔔 " + ({friendRequest:"Friend request",party:"Party invitation",group:"Group invitation",achievement:"Achievement unlocked",chess:"Chess update"}[n.category] || "New message") + " · View";
     toast.hidden = false;
     clearTimeout(noticeToastTimer);
     noticeToastTimer = setTimeout(() => { toast.hidden = true; }, 5000);
@@ -981,12 +984,12 @@ function watchNoticeRoom(kind, id, label, other = null) {
         if (at > latestAt) { latestAt = at; latestIds = new Set(); }
         if (at === latestAt) latestIds.add(doc.id);
         if (at < oldAt || (at === oldAt && oldIds.has(doc.id))) continue;
-        if (m.sender === uid) continue;
+        if (m.sender === uid || extras?.blocked(m.sender)) continue;
         if (parseReadReceipt(m.text)) continue;
         const chess = kind === "friend" ? chessNotice(m.text, m.sender) : null;
         if (chess === "") continue;
         const event = kind === "friend" ? socialEvent(m.text) : null;
-        const category = event ? event.type === "party" ? "party" : "friendRequest" : chess ? "chess" : "message";
+        const category = event ? event.type === "party" ? "party" : event.type === "group" ? "group" : "friendRequest" : chess ? "chess" : "message";
         if(category === "message" && (noticeIsVisible(kind,id) || (kind === "friend" && social?.dmVisible(id) && document.hasFocus() && !document.hidden))) continue;
         const n = {
           id: key + ":" + doc.id, kind, room: id, at, read: false, category, event,
@@ -1017,11 +1020,12 @@ function watchNoticeRoom(kind, id, label, other = null) {
 
 function syncFriendNotices() {
   if (!noticeUid || me?.uid !== noticeUid || deleting) return;
-  const keys = new Set(friendRooms.map(r => noticeChannel("friend", r.id)));
+  const available = friendRooms.filter(r=>!extras?.blocked(r.members.find(x=>x!==me?.uid)));
+  const keys = new Set(available.map(r => noticeChannel("friend", r.id)));
   for (const key of [...noticeWatches.keys()]) {
     if (key.startsWith("friend:") && !keys.has(key)) stopNoticeWatch(key);
   }
-  for (const r of friendRooms) {
+  for (const r of available) {
     const other = r.members.find(uid => uid !== noticeUid);
     if (other) watchNoticeRoom("friend", r.id, friendLabel(other), other);
   }
@@ -1856,7 +1860,7 @@ $("aiForm").onsubmit = async event => {
   const messages = [
     {
       role: "system",
-      content: responder.prompt
+      content: responder.prompt + (extras?.preferences() ? "\nUser-supplied preferences (follow when relevant): " + extras.preferences() : "") + (extras ? "\nCurrent Mango game catalog: " + extras.gameList().join(", ") + ". Favorite games: " + extras.favorites().join(", ") : "")
     },
     ...fastHistory(chat.messages),
     { role: "user", content: text }
@@ -1984,6 +1988,7 @@ async function loadProfile() {
   }
 
   social?.reset(me,myName);
+  extras?.reset(me,myName);
   syncSchoolNotices(myName ? data.school : null);
   if (tab === "school") openSchool();
 }
@@ -2053,6 +2058,7 @@ function friendError(error) {
 }
 
 function openRoom(id, other, label) {
+  if(extras?.blocked(other)){ $("friendStatus").textContent="This user is blocked. Unblock them in Mango Hub → Settings.";return;}
   if (stopMessages) stopMessages();
 
   room = id;
@@ -2084,15 +2090,15 @@ function openRoom(id, other, label) {
       for (const document of snapshot.docs.slice().reverse()) {
         const message = document.data();
         const mine = message.sender === me?.uid;
-        if (parseReadReceipt(message.text)) continue;
+        if (parseReadReceipt(message.text) || extras?.blocked(message.sender)) continue;
 
         const event = socialEvent(message.text);
         if(event) {
           const line = bubble("friendMessages",mine?"You":label,socialDescription(event),mine);
-          if(!mine && social && (event.type==="party" || (event.type==="request" && !snapshot.docs.some(d=>{const m=d.data(),e=socialEvent(m.text);return m.sender===me?.uid&&e?.id===event.id&&["accept","decline"].includes(e.type);})))){
+          if(!mine && social && (event.type==="party" || event.type==="group" || (event.type==="request" && !snapshot.docs.some(d=>{const m=d.data(),e=socialEvent(m.text);return m.sender===me?.uid&&e?.id===event.id&&["accept","decline"].includes(e.type);})))){
             const action=window.document.createElement("button");
-            action.textContent=event.type==="party"?"Join party":"Accept";
-            action.onclick=()=> (event.type==="party"?social.openParty(event.id):social.respondFriend(id,event.id,true)).then(()=>{action.disabled=true;}).catch(e=>alert(e.message));
+            action.textContent=event.type==="party"?"Join party":event.type==="group"?"Join group":"Accept";
+            action.onclick=()=> Promise.resolve(event.type==="party"?social.openParty(event.id):event.type==="group"?extras?.openGroupInvite(event.id):social.respondFriend(id,event.id,true)).then(()=>{action.disabled=true;}).catch(e=>alert(e.message));
             line.append(" ",action);
             if(event.type==="request"){
               const decline=window.document.createElement("button");decline.textContent="Decline";
@@ -2145,6 +2151,7 @@ function renderFriends() {
 
   for (const friendRoom of friendRooms) {
     const other = friendRoom.members.find(uid => uid !== me?.uid);
+    if(extras?.blocked(other))continue;
     let name = null;
 
     try {
@@ -2169,6 +2176,7 @@ function renderFriends() {
     $("friendList").append(button);
   }
   social?.refreshFriends();
+  extras?.friendButtons();
 }
 
 function watchFriends() {
@@ -2284,6 +2292,7 @@ $("startFriend").onclick = async () => {
 
     const other = record.data().uid;
     if (other === me.uid) throw Error("Enter a friend’s username.");
+    if(extras?.blocked(other))throw Error("This user is blocked. Unblock them in Mango Hub Settings.");
 
     const members = [me.uid, other].sort();
     const id = members.join("~");
@@ -2319,6 +2328,7 @@ $("friendForm").onsubmit = async event => {
   event.preventDefault();
 
   if (!me || !room || friendSending || deleting) return;
+  if(extras?.blocked(friendRooms.find(r=>r.id===room)?.members.find(x=>x!==me.uid)))return;
   const realName = myRealName();
   if (!realName) {
     refreshRealNameForm(true);
@@ -2348,6 +2358,7 @@ $("friendForm").onsubmit = async event => {
       }
     );
 
+    if (account === epoch) extras?.messageSent();
     if (account === epoch && target === room) {
       $("friendInput").value = "";
     }
@@ -2454,7 +2465,7 @@ async function openSchool() {
         for (const document of snapshot.docs.slice().reverse()) {
           const message = document.data();
           const mine = message.sender === uid;
-          if (parseReadReceipt(message.text)) continue;
+          if (parseReadReceipt(message.text) || extras?.blocked(message.sender)) continue;
 
           const display = unpackFriendMessage(message.text);
           const sender = mine ? "You" : "@" + message.username;
@@ -2546,7 +2557,7 @@ $("schoolForm").onsubmit = async event => {
   }
 };
 
-// Suggestions and email notifications.
+// Private Firebase suggestions (no third-party email delivery).
 $("suggestTab").onclick = () => {
   if (!me) {
     $("accountDialog").showModal();
@@ -2573,7 +2584,6 @@ $("suggestForm").onsubmit = async event => {
 
   const text = $("suggestText").value.trim();
   const category = $("suggestCategory").value;
-  const username = myName || "Mango user";
   const sender = me.uid;
 
   if (text.length < 10) {
@@ -2588,55 +2598,15 @@ $("suggestForm").onsubmit = async event => {
   $("closeSuggest").disabled = true;
   $("suggestStatus").textContent = "Sending…";
 
-  let saved = false;
-
   try {
     await F.addDoc(
       F.collection(db, "suggestions"),
-      {
-        sender,
-        category,
-        text,
-        createdAt: F.serverTimestamp()
-      }
+      { sender, category, text, createdAt: F.serverTimestamp() }
     );
-
-    saved = true;
-
-    const response = await fetch(
-      "https://api.emailjs.com/api/v1.0/email/send",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          service_id: "service_h2b1bel",
-          template_id: "template_8vcqhxn",
-          user_id: "Y67BK6Iku0JCguel_",
-          template_params: {
-            username,
-            category,
-            message: text
-          }
-        }),
-        signal: AbortSignal.timeout(20000)
-      }
-    );
-
-    if (!response.ok) throw Error("Email notification failed.");
-
     $("suggestText").value = "";
-    $("suggestStatus").textContent =
-      "Thanks! Your suggestion was saved and accepted " +
-      "for email delivery. 🥭";
+    $("suggestStatus").textContent = "Thanks! Your suggestion was saved privately in Mango. 🥭";
   } catch {
-    $("suggestStatus").textContent = saved
-      ? "Your suggestion was saved, but email delivery could not be " +
-        "confirmed. Mango’s owner can still read it in Firebase."
-      : "Could not save your suggestion. Please try again.";
-
-    if (saved) $("suggestText").value = "";
+    $("suggestStatus").textContent = "Could not save your suggestion. Please try again.";
   } finally {
     suggestSending = false;
     $("closeSuggest").disabled = false;
@@ -2990,6 +2960,11 @@ $("deleteForm").onsubmit = async event => {
     room = null;
     resetSchool();
 
+    // Remove optional public Hub data before deleting the Auth account.
+    for (const path of ["mangoPlayerProfiles","mangoSafety","mangoPresence"]) {
+      try { await F.deleteDoc(F.doc(db,path,uid)); }
+      catch(e) { if(e.code!=="permission-denied") throw e; }
+    }
     $("deleteStatus").textContent = "Deleting your private profile…";
 
     await F.deleteDoc(
@@ -3005,6 +2980,7 @@ $("deleteForm").onsubmit = async event => {
 
     try {
       localStorage.removeItem(noticeKey(uid));
+      for(const key of ["mango-hub-v1-","mango-blocked-","mango-chess-hub-","mango-status-"])localStorage.removeItem(key+uid);
       for (const id of Object.keys(assistants)) {
         localStorage.removeItem("mango-chats-v2-" + uid + (id === "mango" ? "" : "-" + id));
       }
@@ -3065,17 +3041,33 @@ $("deleteForm").onsubmit = async event => {
 
 // Initialize social features independently so a failed load never breaks account or chat.
 try {
-  const {installSocial} = await import("./mango-social.js?v=1");
+  const {installSocial} = await import("./mango-social.js?v=2");
   social = installSocial({
-    get:()=>({user:deleting?null:me,db,F,rooms:friendRooms}),
+    blocked:id=>!!extras?.blocked(id),
+    get:()=>({user:deleting?null:me,db,F,rooms:friendRooms.filter(r=>!extras?.blocked(r.members.find(x=>x!==me?.uid)))}),
     label:friendLabel,
     send:socialSend,
-    sendChat:(id,body)=>{if(!myRealName())throw Error("Add your first name in Account first.");return socialSend(id,friendMessagePrefix(myRealName())+body);},
-    displayMessage:m=>parseReadReceipt(m.text)?null:socialEvent(m.text)?socialDescription(socialEvent(m.text)):(chessNotice(m.text,m.sender)??unpackFriendMessage(m.text).text)||null,
+    sendChat:async (id,body)=>{if(!myRealName())throw Error("Add your first name in Account first.");await socialSend(id,friendMessagePrefix(myRealName())+body);extras?.messageSent();},
+    displayMessage:m=>parseReadReceipt(m.text)||extras?.blocked(m.sender)?null:socialEvent(m.text)?socialDescription(socialEvent(m.text)):(chessNotice(m.text,m.sender)??unpackFriendMessage(m.text).text)||null,
     markMessages:id=>markNoticeChannel("friend",id)
   });
   $("msRequestFriend").onclick=()=>{if(room)social.requestFriend(room).then(()=>{$("friendStatus").textContent="Friend request sent.";}).catch(e=>friendError(e));};
 } catch(error) { console.warn("Mango Social could not load",error); }
+
+// Hub installs independently, keeping existing features usable on failure.
+try {
+  const {installExtras}=await import("./mango-extras.js?v=1");
+  extras=installExtras({
+    get:()=>({user:deleting?null:me,db,F,rooms:friendRooms}),
+    label:friendLabel,send:socialSend,
+    presence:id=>social?.getPresence?.(id),
+    refreshFriends:()=>{renderFriends();syncFriendNotices();if(room&&extras?.blocked(friendRooms.find(r=>r.id===room)?.members.find(x=>x!==me?.uid))){stopMessages?.();room=null;readViews.friend=null;$("msRequestFriend").hidden=true;$("friendHeading").textContent="💬 Friends";welcome("friendMessages","User blocked","Unblock the user in Mango Hub Settings to continue.");controls();}},
+    notify:(category,label,text)=>{if(!noticeState||!noticeUid)return;const n={id:crypto.randomUUID(),kind:"hub",category,label,text,at:Date.now(),read:false};noticeState.entries.unshift(n);noticeState.entries=noticeState.entries.slice(0,200);persistNotices();renderNotices();showNoticeAlert(n);},
+    askAI:text=>{$("mxHub")?.close();showTab("ai");$("aiInput").value=text;$("aiInput").focus();},
+    resetPassword:()=>{if(!me?.email)throw Error("No account email is available.");return A.sendPasswordResetEmail(auth,me.email);},
+    signOut:()=>A.signOut(auth)
+  });
+} catch(error){ console.warn("Mango Hub could not load",error); }
 
 // Start the page.
 signupMode(false);
@@ -3121,6 +3113,7 @@ try {
 
     me = user;
     social?.reset(me,null);
+    extras?.reset(me,null);
     if (changed || noticeUid !== (user?.uid || null)) resetNotices(user?.uid || null);
     myName = null;
     profileTicket++;
@@ -3510,4 +3503,5 @@ window.addEventListener("DOMContentLoaded", () => {
 </script>
 </body>
 </html>
+
 
