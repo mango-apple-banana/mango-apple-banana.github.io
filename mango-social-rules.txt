@@ -1,0 +1,94 @@
+// Add these blocks INSIDE the existing match /databases/{database}/documents block.
+// Do NOT replace your current rules for accounts, messages, chess or school chat.
+// Publish in Firebase Console > Firestore Database > Rules.
+// This is an additive rules fragment, not a complete Firestore rules file.
+function mangoSocialSignedIn() { return request.auth != null; }
+function mangoSocialContact(other) {
+  return mangoSocialSignedIn() && (
+    request.auth.uid == other ||
+    exists(/databases/$(database)/documents/friendRooms/$(request.auth.uid + "~" + other)) ||
+    exists(/databases/$(database)/documents/friendRooms/$(other + "~" + request.auth.uid))
+  );
+}
+function mangoSocialName(name, user) {
+  return name is string && name.matches('^[a-z0-9_]{3,20}$') &&
+    get(/databases/$(database)/documents/usernames/$(name)).data.uid == user;
+}
+match /mangoPresence/{user} {
+  allow get: if mangoSocialContact(user);
+  allow list: if false;
+  allow create, update: if mangoSocialSignedIn() && request.auth.uid == user &&
+    request.resource.data.keys().hasOnly(['username','status','game','updatedAt']) &&
+    mangoSocialName(request.resource.data.username, user) &&
+    request.resource.data.status in ['online','away','dnd'] &&
+    request.resource.data.game is string && request.resource.data.game.size() <= 80 &&
+    request.resource.data.updatedAt == request.time;
+  allow delete: if mangoSocialSignedIn() && request.auth.uid == user;
+}
+match /mangoParties/{party} {
+  function p() { return get(/databases/$(database)/documents/mangoParties/$(party)).data; }
+  function inParty() { return mangoSocialSignedIn() && !p().closed && request.auth.uid in p().members; }
+  function partyShape(d) {
+    return d.keys().hasOnly(['host','members','invited','game','closed','createdAt']) &&
+      d.host is string && d.members is list && d.invited is list &&
+      d.members.size() >= 1 && d.members.size() <= 8 && d.invited.size() <= 8 &&
+      d.members.toSet().size() == d.members.size() && d.invited.toSet().size() == d.invited.size() &&
+      d.members.toSet().intersection(d.invited.toSet()).size() == 0 &&
+      d.host in d.members && d.game is string && d.game.size() <= 80 &&
+      d.closed is bool && d.createdAt is timestamp;
+  }
+  allow get: if mangoSocialSignedIn() &&
+    (request.auth.uid in resource.data.members || request.auth.uid in resource.data.invited);
+  allow list: if false;
+  allow create: if mangoSocialSignedIn() && partyShape(request.resource.data) &&
+    request.resource.data.host == request.auth.uid &&
+    request.resource.data.members == [request.auth.uid] &&
+    request.resource.data.invited == [] && request.resource.data.game == '' &&
+    !request.resource.data.closed && request.resource.data.createdAt == request.time;
+  allow update: if mangoSocialSignedIn() && !resource.data.closed &&
+    partyShape(request.resource.data) &&
+    (
+      (resource.data.host == request.auth.uid &&
+       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invited','game','closed'])) ||
+      (request.auth.uid in resource.data.invited &&
+       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members','invited']) &&
+       request.resource.data.members.toSet() == resource.data.members.toSet().union([request.auth.uid].toSet()) &&
+       request.resource.data.invited.toSet() == resource.data.invited.toSet().difference([request.auth.uid].toSet())) ||
+      (request.auth.uid in resource.data.members && request.auth.uid != resource.data.host &&
+       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']) &&
+       request.resource.data.members.toSet() == resource.data.members.toSet().difference([request.auth.uid].toSet()))
+    );
+  allow delete: if false;
+  match /members/{member} {
+    allow read: if inParty();
+    allow create, update: if inParty() && request.auth.uid == member &&
+      request.resource.data.keys().hasOnly(['username','voice','session','updatedAt']) &&
+      mangoSocialName(request.resource.data.username, member) &&
+      request.resource.data.voice is bool && request.resource.data.session is string &&
+      ((request.resource.data.voice && request.resource.data.session.matches('^[a-f0-9-]{36}$')) ||
+       (!request.resource.data.voice && request.resource.data.session == '')) &&
+      request.resource.data.updatedAt == request.time;
+    allow delete: if inParty() && request.auth.uid == member;
+  }
+  match /chat/{message} {
+    allow read: if inParty();
+    allow create: if inParty() && request.resource.data.keys().hasOnly(['sender','text','at']) &&
+      request.resource.data.sender == request.auth.uid &&
+      request.resource.data.text is string && request.resource.data.text.size() > 0 &&
+      request.resource.data.text.size() <= 1000 && request.resource.data.at == request.time;
+    allow update, delete: if false;
+  }
+  match /signals/{signal} {
+    allow read, delete: if inParty() && resource.data.to == request.auth.uid;
+    allow create: if inParty() &&
+      request.resource.data.keys().hasOnly(['from','to','fromSession','toSession','type','sdp','at']) &&
+      request.resource.data.from == request.auth.uid &&
+      request.resource.data.to in p().members && request.resource.data.to != request.auth.uid &&
+      request.resource.data.fromSession is string && request.resource.data.fromSession.matches('^[a-f0-9-]{36}$') &&
+      request.resource.data.toSession is string && request.resource.data.toSession.matches('^[a-f0-9-]{36}$') &&
+      request.resource.data.type in ['offer','answer'] &&
+      request.resource.data.sdp is string && request.resource.data.sdp.size() <= 50000 &&
+      request.resource.data.at == request.time;
+    allow update: if false;
+  }
+}
