@@ -451,7 +451,7 @@ label input,label select{width:100%}
       <button id="assistant-mix" aria-pressed="false">🥭🍌🍎 Mango, Banana, Apple</button>
     </div>
     <button id="newChat" disabled>＋ New chat</button>
-    <select id="aiFolderFilter" aria-label="Filter AI chat folders"><option value="">All folders</option></select><button id="aiFolderMove">📁 Move chat to folder</button><div id="aiList" class="list"></div>
+    <input id="aiSearchChats" type="search" placeholder="Search chats" aria-label="Search AI conversations"><select id="aiFolderFilter" aria-label="Filter AI chat folders"><option value="">All folders</option></select><button id="aiFolderMove">📁 Move chat to folder</button><div id="aiList" class="list"></div>
     <p class="small">
       AI chats are saved for your account in this browser only.
       Clearing site data removes them.
@@ -468,8 +468,8 @@ label input,label select{width:100%}
       aria-label="AI conversation" aria-live="polite"></div>
 
     <details id="aiTools"><summary>AI tools &amp; prompts</summary><div class="actions">
-  <button id="aiDictate">🎙 Voice typing</button><button id="aiRead">🔊 Read answer</button><button id="aiExport">↓ Export chat</button><button id="aiStyle">🎭 Custom personality</button>
-  <select id="aiPromptPreset" aria-label="Prompt template"><option value="">Choose a prompt</option><option value="Write an original story about ">Story</option><option value="Help me understand and write code for ">Coding</option><option value="Quiz me on ">Quiz</option><option value="Practice conversation in ">Language practice</option><option value="Analyze this chess position: ">Chess analysis</option></select>
+  <button id="aiDictate">🎙 Voice typing</button><button id="aiRead">🔊 Read answer</button><button id="aiExport">↓ Export chat</button><button id="aiStyle">🎭 Custom personality</button><button id="aiRegenerate">↻ Regenerate last</button><button id="aiEditLast">✎ Edit last prompt</button><button id="aiPersonaName">Custom assistant name</button><select id="aiLength" aria-label="Response length"><option value="auto">Auto length</option><option value="short">Short</option><option value="medium">Medium</option><option value="long">Long</option></select><select id="aiModelChoice" aria-label="Local AI model"><option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">Qwen 0.5B (small)</option><option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen 1.5B (larger)</option></select><button id="aiModelApply">Apply model</button>
+  <select id="aiPromptPreset" aria-label="Prompt template"><option value="">Choose a prompt</option><option value="Write an original story about ">Story</option><option value="Run an interactive text adventure: give me three choices after each scene. Setting: ">Text adventure</option><option value="Brainstorm ten ideas and organize them by theme for ">Brainstorm</option><option value="Help me understand and write code for ">Coding</option><option value="Quiz me on ">Quiz</option><option value="Practice conversation in ">Language practice</option><option value="Analyze this chess position: ">Chess analysis</option></select>
   </div><p class="small">Voice features depend on your browser. The current Mango model accepts text, not image inputs.</p></details>
   <form id="aiForm" class="composer">
       <input id="aiInput" placeholder="Message Mango…"
@@ -1760,6 +1760,7 @@ function renderAIList() {
   const ordered=[...chats].sort((a,b)=>(a.folder||"").localeCompare(b.folder||""));
   for (const chat of ordered) {
     if(filter.value && chat.folder!==filter.value)continue;
+    const query=$("aiSearchChats").value.toLowerCase().trim();if(query&&!(chat.title+" "+chat.messages.map(m=>m.content).join(" ")).toLowerCase().includes(query))continue;
     const row = document.createElement("div");
     row.className = "row" + (chat.id === activeId ? " active" : "");
 
@@ -1803,12 +1804,19 @@ function renderAIList() {
   }
 }
 
-$("aiFolderFilter").onchange=renderAIList;
+$("aiFolderFilter").onchange=renderAIList; $("aiSearchChats").oninput=renderAIList;
 $("aiFolderMove").onclick=()=>{if(!me||thinking||deleting||!current())return;const f=prompt("Folder name (blank to remove)",current().folder||"");if(f!==null){current().folder=f.trim().slice(0,40);saveChats();$("aiFolderFilter").value="";renderAIList()}};
 $("aiExport").onclick=()=>{const chat=current();if(!me||!chat)return;const blob=new Blob([chat.messages.map(m=>m.role+": "+m.content).join("\n\n")],{type:"text/plain"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="mango-chat.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $("aiRead").onclick=()=>{const msg=current()?.messages.filter(m=>m.role==="assistant").at(-1);if(!msg||!window.speechSynthesis)return;window.speechSynthesis.cancel();window.speechSynthesis.speak(new SpeechSynthesisUtterance(msg.content))};
 $("aiDictate").onclick=()=>{if(!me||$("aiInput").disabled)return;const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){$("aiStatus").textContent="Voice typing is not supported by this browser.";return}try{const speech=new Speech();speech.lang=navigator.language;speech.onresult=e=>{$("aiInput").value=($("aiInput").value+" "+e.results[0][0].transcript).trim().slice(0,2000)};speech.onerror=()=>{$("aiStatus").textContent="Microphone unavailable or permission denied."};speech.start()}catch{$("aiStatus").textContent="Voice typing unavailable."}};
 const aiStyleKey=()=>chatKey()+"-style";
+const aiPrefKey=(name)=>"mango-ai-next-"+(me?.uid||"guest")+"-"+name;
+const aiPref=(name,fallback)=>{try{return localStorage.getItem(aiPrefKey(name))||fallback}catch{return fallback}};
+$("aiLength").onchange=()=>{if(me)localStorage.setItem(aiPrefKey("length"),$("aiLength").value)};
+$("aiPersonaName").onclick=()=>{if(!me)return;const n=prompt("Name your custom assistant (local preference)",aiPref("name",""));if(n!==null)localStorage.setItem(aiPrefKey("name"),n.trim().slice(0,40))};
+function branchLast(edit){if(!me||!engine||thinking||deleting)return;const source=current();if(!source||source.messages.length<2)return;const old=source.messages.at(-2).content,promptText=edit?prompt("Edit your last prompt",old):old;if(promptText===null||!promptText.trim())return;const branch={...fresh(),title:source.title+" • retry",folder:source.folder,messages:source.messages.slice(0,-2)};chats.unshift(branch);activeId=branch.id;saveChats();renderAIList();renderAI();$("aiInput").value=promptText.trim().slice(0,2000);$("aiForm").requestSubmit()};
+$("aiRegenerate").onclick=()=>branchLast(false);$("aiEditLast").onclick=()=>branchLast(true);
+$("aiModelApply").onclick=async()=>{if(!me||thinking||loading||deleting)return;const id=$("aiModelChoice").value;localStorage.setItem(aiPrefKey("model"),id);loading=true;controls();try{if(engine?.unload)await engine.unload();engine=null;aiLoadFailed=false;loading=false;await startAI(true)}catch(e){loading=false;controls();fail("aiStatus",e)}};
 const aiStyleText=()=>{try{return me?localStorage.getItem(aiStyleKey())||"":""}catch{return""}};
 $("aiStyle").onclick=()=>{if(!me)return;const v=prompt("Describe how you want the assistant to respond",aiStyleText());if(v!==null)try{localStorage.setItem(aiStyleKey(),v.trim().slice(0,500))}catch{}};
 $("aiPromptPreset").onchange=e=>{if(me&&!$("aiInput").disabled){$("aiInput").value=e.target.value;$("aiInput").focus()}e.target.value=""};
@@ -1857,12 +1865,14 @@ async function startAI(retry = false) {
 
     $("aiStatus").textContent = "Loading AI software…";
 
-    const { CreateMLCEngine } = await import(
+    const { CreateMLCEngine, prebuiltAppConfig } = await import(
       "https://esm.run/@mlc-ai/web-llm@0.2.85"
     );
 
+    const requested=aiPref("model","Qwen2.5-0.5B-Instruct-q4f16_1-MLC");const model=prebuiltAppConfig?.model_list?.some(m=>m.model_id===requested)?requested:"Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
+    $("aiModelChoice").value=model;$("aiLength").value=aiPref("length","auto");
     engine = await CreateMLCEngine(
-      "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+      model,
       {
         initProgressCallback: progress => {
           if (me) $("aiStatus").textContent = progress.text;
@@ -1899,7 +1909,7 @@ $("aiForm").onsubmit = async event => {
   const messages = [
     {
       role: "system",
-      content: responder.prompt + (aiStyleText() ? "\nUser requests this response style: "+aiStyleText() : "") + (extras?.preferences() ? "\nUser-supplied preferences (follow when relevant): " + extras.preferences() : "") + (extras ? "\nCurrent Mango game catalog: " + extras.gameList().join(", ") + ". Favorite games: " + extras.favorites().join(", ") : "")
+      content: responder.prompt + (aiPref("name","") ? "\nThe user named this assistant "+aiPref("name","") : "") + (aiStyleText() ? "\nUser requests this response style: "+aiStyleText() : "") + (extras?.preferences() ? "\nUser-supplied preferences (follow when relevant): " + extras.preferences() : "") + (extras ? "\nCurrent Mango game catalog: " + extras.gameList().join(", ") + ". Favorite games: " + extras.favorites().join(", ") : "")
     },
     ...fastHistory(chat.messages),
     { role: "user", content: text }
@@ -1920,7 +1930,7 @@ $("aiForm").onsubmit = async event => {
     const chunks = await engine.chat.completions.create({
       messages,
       stream: true,
-      max_tokens: /\b(detail(?:ed)?|thorough|whole code|full code|step.by.step)\b/i.test(text) ? 768 : 256,
+      max_tokens: ({short:128,medium:384,long:768}[aiPref("length","auto")]) || (/\b(detail(?:ed)?|thorough|whole code|full code|step.by.step)\b/i.test(text) ? 768 : 256),
       temperature: .7
     });
 
