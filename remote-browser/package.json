@@ -1,0 +1,10 @@
+{
+  "name": "mango-private-proxy-browser",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Private local Mango Browser server",
+  "engines": {"node": ">=22"},
+  "scripts": {"start": "node server.mjs", "setup": "playwright install chromium"},
+  "dependencies": {"playwright": "1.62.1"}
+}
