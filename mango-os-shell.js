@@ -19,11 +19,11 @@
     "os-clock", "calendar", "os-camera", "terminal2", "hub-account", "os-style", "os-app-links",
     "hub-updates", "os-browser", "os-drive", "os-writer", "files2"];
   const dockPins = ["os-browser", "hub-friends", "hub-alerts", "hub-account", "game-library", "files2", "os-shell-settings"];
-  const walls = ["Aurora", "Sunset", "Ocean", "Midnight", "Paper"];
+  const walls = ["Mango Grove", "Aurora", "Sunset", "Ocean", "Midnight", "Paper"];
   const catalog = () => [...M.apps, ...hub];
   const lookup = id => M.apps.find(entry => entry.id === id) || hub.find(entry => entry.id === id);
   const label = entry => labels[entry.id] || entry.title;
-  const system = () => ({wall: "Aurora", pinned: defaults, desktopNames: ["Main", "Play", "Create", "Study"], ...get("os-shell-settings", {})});
+  const system = () => ({wall: "Mango Grove", pinned: defaults, desktopNames: ["Main", "Play", "Create", "Study"], ...get("os-shell-settings", {})});
   const update = settings => set("os-shell-settings", settings);
   let mode = false;
   let panelKind = "";
@@ -373,7 +373,7 @@
 
 app("os-notepad","Tools","📝","Mango Notepad","Write plain text, autosave locally, import and export text files.",box=>{const area=E("textarea"),filename=I("text","mango-note.txt"),file=I("file"),status=E("p","Autosaved in this browser.");area.value=get("os-notepad-text","");area.style.minHeight="320px";file.accept=".txt,.md,.csv,text/plain,text/markdown,text/csv";area.oninput=()=>{set("os-notepad-text",area.value);status.textContent="Saved locally"};file.onchange=async()=>{try{const f=file.files[0];if(!f||f.size>1000000)return toast("Choose a text file up to 1 MB.");area.value=await f.text();filename.value=f.name;area.oninput()}catch{toast("Couldn't read file.")}};box.append(R(filename,B("Export",()=>M.download(filename.value.trim()||"mango-note.txt",area.value))),file,area,status)});
 app("os-taskmanager","Settings","📊","Mango Task Manager","Inspect and manage virtual Mango application windows.",(box,ctx)=>{const list=E("div"),status=E("p");function draw(){const tasks=M.desktop.tasks();status.textContent=tasks.length+" virtual processes · "+Math.round(new Blob([JSON.stringify(M.state)]).size/1024)+" KB local data";list.replaceChildren(...tasks.map(t=>R(E("span",t.icon+" "+t.title+" · Desktop "+(t.space+1)+(t.minimized?" · Minimized":"")),B("Switch",()=>M.desktop.activate(t.id)),B("Close app",()=>{if(t.id===ctx.id){close(t.id);return}close(t.id)}))))}window.addEventListener("mango-window-change",draw);ctx.cleanup(()=>window.removeEventListener("mango-window-change",draw));box.append(status,list,E("p","Mango processes only — this cannot inspect or terminate real computer processes."));draw()});
-app("os-shell-settings","Settings","⚙️","Desktop & Dock Settings","Customize desktop wallpapers, names and shortcut organization.",box=>{let p=system(),style=S(["Aurora","Sunset","Ocean","Midnight","Paper"],p.wall),names=p.desktopNames.map(x=>I("text",x));function save(){p=system();p.wall=style.value;p.desktopNames=names.map((i,j)=>i.value.trim().slice(0,16)||"Desktop "+(j+1));update(p);refresh();toast("Desktop settings saved")}box.append(L("Wallpaper",style),...names.map((i,j)=>L("Desktop "+(j+1)+" name",i)),R(B("Apply",save),B("Reset shortcut layout",()=>{update({...system(),pinned:defaults});refresh()}),B("More personalization",()=>open("os-style"))),E("p","Use the star next to any app in the launcher to pin it to your desktop."))});
+app("os-shell-settings","Settings","⚙️","Desktop & Dock Settings","Customize desktop wallpapers, names and shortcut organization.",box=>{let p=system(),style=S(walls,p.wall),names=p.desktopNames.map(x=>I("text",x));function save(){p=system();p.wall=style.value;p.desktopNames=names.map((i,j)=>i.value.trim().slice(0,16)||"Desktop "+(j+1));update(p);refresh();toast("Desktop settings saved")}box.append(L("Wallpaper",style),...names.map((i,j)=>L("Desktop "+(j+1)+" name",i)),R(B("Apply",save),B("Reset shortcut layout",()=>{update({...system(),pinned:defaults});refresh()}),B("More personalization",()=>open("os-style"))),E("p","Use the star next to any app in the launcher to pin it to your desktop."))});
 
   window.addEventListener("DOMContentLoaded", () => {
     applyBrightness();

@@ -7,6 +7,50 @@ body.mango-desktop-mode::after { content: ""; position: fixed; inset: 0; z-index
   position: fixed; inset: 0; color: white;
 }
 #osWallpaper { position: absolute; inset: 0; background: var(--wall); }
+#osWallpaper[data-wall="Mango Grove"] {
+  --fruit: min(23vw, 37vh);
+  --fruit-x: 75%;
+  --fruit-y: 50%;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 18% 4% at 75% 80%, #482a1f47, transparent),
+    radial-gradient(ellipse 92% 52% at 9% 118%, #143c34 45%, transparent 45.4%),
+    radial-gradient(ellipse 86% 50% at 91% 121%, #476645 70%, transparent 70.4%),
+    radial-gradient(ellipse 76% 43% at 24% 110%, #657640 72%, transparent 72.4%),
+    linear-gradient(102deg, #243f31 3%, #59613a 43%, #c18247 74%, #edac66);
+}
+#osWallpaper[data-wall="Mango Grove"]::before {
+  content: "";
+  position: absolute;
+  left: var(--fruit-x); top: var(--fruit-y);
+  width: var(--fruit); height: calc(var(--fruit) * 1.21);
+  transform: translate(-50%, -50%) rotate(26deg);
+  border-radius: 47% 56% 58% 40% / 39% 44% 65% 62%;
+  background:
+    radial-gradient(ellipse at 27% 23%, #fff4c14d, transparent 28%),
+    radial-gradient(ellipse at 87% 17%, #cb4139 1%, #f26f3bd4 24%, transparent 57%),
+    radial-gradient(ellipse at 9% 84%, #78963c, transparent 36%),
+    linear-gradient(116deg, #f8cc51 14%, #ffba32 49%, #df781d 84%, #ad5829);
+  box-shadow: inset 3px 2px 8px #fff5ab55, inset -10px -8px 20px #ae55252b, 12px 22px 36px #45351d30;
+}
+#osWallpaper[data-wall="Mango Grove"]::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--fruit-x) + var(--fruit) * .09);
+  top: calc(var(--fruit-y) - var(--fruit) * .84);
+  width: calc(var(--fruit) * .65); height: calc(var(--fruit) * .26);
+  transform-origin: left bottom; transform: rotate(-14deg);
+  border-radius: 100% 0 100% 0;
+  background:
+    linear-gradient(156deg, transparent 48%, #b6c65f 49%, #88a950 50%, transparent 51%),
+    repeating-linear-gradient(124deg, transparent 0 12px, #a8c66e22 13px, transparent 15px),
+    linear-gradient(170deg, #acc566, #548446 52%, #2f613b 53%, #456e38);
+  box-shadow: 3px 6px 10px #4b421b24;
+}
+@media (max-width: 640px) {
+  #osWallpaper[data-wall="Mango Grove"] { --fruit: min(44vw, 28vh); --fruit-x: 82%; --fruit-y: 74%; }
+}
 #osWallpaper[data-wall="Sunset"] { background: linear-gradient(125deg, #ac5c83, #e29571, #7d689e); }
 #osWallpaper[data-wall="Ocean"] { background: linear-gradient(135deg, #2a436d, #4a96ae, #82c4af); }
 #osWallpaper[data-wall="Midnight"] { background: radial-gradient(at 16% 8%, #514779, #182039 70%); }
