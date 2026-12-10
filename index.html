@@ -332,6 +332,7 @@ label input,label select{width:100%}
     🔔 Alerts <span id="mangoNotifyBadge" hidden>0</span>
   </button>
   <a id="workspaceLink" href="./mango-lab.html">🧰 Workspace</a>
+  <a class="mango-workspace-link" href="./mango-lab.html#desktop">🥭 Mango OS</a>
   <details id="mangoMore"><summary>More ▾</summary><div id="mangoMoreMenu"></div></details>
   <button id="accountButton" class="primary" disabled>Connecting…</button>
 </header>
@@ -3255,6 +3256,16 @@ controls();
 welcome("friendMessages", "Chat with friends", "Sign in to begin.");
 welcome("schoolMessages", "School Chat", "Sign in to begin.");
 
+function openMangoDestination() {
+  const route = location.hash.slice(1);
+  const tabs = { "mango-ai": "ai", "mango-school": "school", "mango-friends": "friends", "mango-updates": "updates" };
+  if (Object.hasOwn(tabs, route)) showTab(tabs[route]);
+  if (route === "mango-account" && !$("accountDialog").open) $("accountDialog").showModal();
+  if (route === "mango-alerts" && !$("mangoNotifyDialog").open) $("mangoNotifyButton").click();
+}
+openMangoDestination();
+window.addEventListener("hashchange", openMangoDestination);
+
 // Connect Firebase.
 try {
   const [appSDK, authSDK, firestoreSDK] = await Promise.all([
@@ -3425,6 +3436,7 @@ try {
   $("aiStatus").textContent =
     "Account service unavailable. Refresh to retry.";
 }
+
 </script>
 
 <!-- Basket Random inside Mango -->

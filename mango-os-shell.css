@@ -1,56 +1,154 @@
-/* Mango's own visual desktop, not a copy of a native OS. */
-body.mango-desktop-mode{padding-top:0!important;overflow:hidden;min-height:100dvh}
-body.mango-desktop-mode>header,body.mango-desktop-mode>.shell{display:none}
-body.mango-desktop-mode #weatherDecor{display:none}
-.os-shell{isolation:isolate;position:fixed;inset:0 0 66px;z-index:1;overflow:auto;color:#f6f8ff;background:#142c31}
-.os-wall{position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 14% 18%,#d49e4b88,transparent 40%),radial-gradient(ellipse at 86% 16%,#65b7a35e,transparent 50%),radial-gradient(ellipse at 75% 95%,#479ad861,transparent 45%),linear-gradient(125deg,#0c1e2b,#173a3e 50%,#14283f)}
-.os-wall:after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 20%,#ffffff0a 20.5%,transparent 42%),repeating-linear-gradient(140deg,transparent 0 120px,#ffffff06 121px 122px);pointer-events:none}
-.os-wall[data-wall="Sunset"]{background:radial-gradient(ellipse at 20% 10%,#f9ae6280,transparent 50%),linear-gradient(145deg,#332741,#6f3e47,#243246)}
-.os-wall[data-wall="Ocean"]{background:radial-gradient(ellipse at 90% 0%,#63cebc80,transparent 50%),linear-gradient(145deg,#13243f,#21586e,#142c3a)}
-.os-wall[data-wall="Midnight"]{background:radial-gradient(ellipse at 10% 20%,#514f8880,transparent 40%),linear-gradient(145deg,#0c1322,#17213e)}
-.os-wall[data-wall="Paper"]{background:radial-gradient(ellipse at 20% 10%,#e6b96570,transparent 60%),linear-gradient(145deg,#354b48,#475c63)}
-.os-top{height:46px;display:flex;align-items:center;gap:12px;padding:0 24px;background:#101d2bd9;border-bottom:1px solid #ffffff24;backdrop-filter:blur(12px);position:sticky;top:0;z-index:4}
-.os-top strong{letter-spacing:.13em;font-size:13px;color:#ffd181}
-.os-top-label{font-size:12px;color:#b9cdd6;margin-right:auto}
-.os-top button{background:#ffffff0d;border-color:#ffffff20;color:#f5f8ff;padding:5px 12px;font-size:12px}
-.os-body{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:42px;width:min(1500px,100%);margin:0 auto;padding:44px 48px 40px}
-.os-intro{margin:0 0 32px}
-.os-kicker{font-size:10px;letter-spacing:.17em;font-weight:800;color:#b8d2ce}
-.os-intro h1{font-size:clamp(36px,5.6vw,78px);line-height:1;letter-spacing:-.065em;margin:12px 0 10px;font-weight:760}
-.os-intro p{color:#c9dce0;margin:0}
-.os-icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:15px;max-width:830px}
-.os-icon{border:1px solid transparent;background:transparent;color:#f8fafb;display:flex;flex-direction:column;align-items:center;gap:9px;padding:12px 8px;min-height:114px;border-radius:18px;cursor:grab}
-.os-icon:hover,.os-icon:focus-visible{background:#ffffff15;border-color:#ffffff35}
-.os-icon-image{display:grid;place-items:center;width:62px;height:62px;font-size:31px;border-radius:19px;background:linear-gradient(145deg,#ffffff22,#ffffff0a);border:1px solid #ffffff36;box-shadow:0 7px 18px #081a2a60}
-.os-icon-title{font-size:12px;line-height:1.3;max-width:120px;text-shadow:0 2px 4px #0008;overflow-wrap:anywhere}
-.os-right{display:flex;flex-direction:column;gap:14px}
-.os-glass{background:#142838bd;border:1px solid #ffffff22;border-radius:20px;padding:18px 20px;box-shadow:0 10px 28px #0b1b4130;backdrop-filter:blur(14px)}
-.os-glass>strong{display:block;font-size:20px;margin:9px 0;color:#fff}
-.os-glass p{font-size:12px;color:#b9cdd6;margin:7px 0 12px}
-.os-glass>button{display:block;width:100%;text-align:left;padding:8px 10px;margin-top:6px;background:#ffffff0b;border:1px solid #ffffff18;color:#e8f0f3;font-size:12px}
-.os-bigclock{font-size:clamp(28px,3.3vw,45px);line-height:1.05;letter-spacing:-.04em;font-weight:650;color:#f8d599;margin-top:10px}
-.os-spaces{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-.os-space{background:#ffffff0c;border-color:#ffffff20;color:#c9dce0;font-size:12px;padding:7px}
-.os-space.selected{background:#ffce76;color:#17262a;border-color:#ffce76;font-weight:700}
-body.mango-desktop-mode #dock{top:auto!important;bottom:10px!important;left:12px;right:12px;min-height:54px;border:1px solid #ffffff2b;border-radius:18px;background:#102334e8;color:#e9f2f5;box-shadow:0 12px 40px #0005;backdrop-filter:blur(20px)}
-body.mango-desktop-mode #dock>span:first-child{display:none}
-body.mango-desktop-mode #dock button{background:#ffffff0c;border:1px solid #ffffff20;color:#eaf2f4;border-radius:10px;font-size:12px;padding:9px 12px}
-body.mango-desktop-mode #dock button.active-task{background:#f7c96c;color:#19242a;border-color:#f7c96c}
-body.mango-desktop-mode #dock #mangoStart{background:#f7c96c;color:#182431;font-weight:800}
-body.mango-desktop-mode .window{border-radius:15px;box-shadow:0 18px 58px #0008}
-body.mango-desktop-mode .window.focused{border-color:#ffc55d99}
-body.mango-desktop-mode .window>header{min-height:42px}
-.os-launcher{position:fixed;z-index:120;bottom:77px;left:14px;width:min(480px,calc(100vw - 28px));max-height:calc(100dvh - 100px);display:flex;flex-direction:column;gap:8px;background:#172c3df5;color:#eef5f7;border:1px solid #ffffff29;border-radius:22px;padding:16px;box-shadow:0 22px 70px #0008;backdrop-filter:blur(22px);overflow:auto}
-.os-launcher h2{margin:0 0 4px;font-size:22px;letter-spacing:-.04em}
-.os-launcher input,.os-launcher select,.os-launcher button{color:#eef5f7;background:#ffffff0c;border-color:#ffffff24}
-.os-launcher .os-sub{margin:4px 0;font-size:11px;color:#b0c5cf;font-weight:700;text-transform:uppercase;letter-spacing:.09em}
-.os-recents{display:flex;gap:6px;overflow:auto;flex-shrink:0}
-.os-recents button{font-size:11px;white-space:nowrap}
-.os-menu-list{max-height:42vh;overflow:auto;min-height:90px}
-.os-menu-row{display:flex;gap:4px;margin-bottom:3px}
-.os-app-launch{flex:1;text-align:left;font-size:13px}
-.os-pin{width:39px;color:#ffcf79!important}
-.os-launcher>.row{display:flex;gap:6px;flex-wrap:wrap}
-.os-launcher>.row button{font-size:12px}
-@media(max-width:780px){.os-body{grid-template-columns:1fr;padding:25px 20px 30px;gap:24px}.os-right{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.os-right .os-glass:last-child{grid-column:1/-1}.os-top{padding:0 10px;gap:6px}.os-top-label{display:none}.os-top strong{margin-right:auto}.os-top button{padding:5px 8px}.os-icons{grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px}.os-icon{min-height:96px}.os-icon-image{width:52px;height:52px;font-size:27px}.os-icon-title{font-size:11px}body.mango-desktop-mode #dock{left:5px;right:5px;bottom:5px!important;padding:5px;gap:4px}body.mango-desktop-mode #dock button{padding:7px;font-size:11px}body.mango-desktop-mode #offline{display:none}.os-launcher{left:7px;bottom:68px;width:calc(100vw - 14px)}}
-@media(prefers-reduced-motion:reduce){.os-shell *, .os-launcher *{animation:none!important;transition:none!important}}
+body.mango-desktop-mode { padding-top: 0 !important; overflow: hidden; }
+body.mango-desktop-mode::after { content: ""; position: fixed; inset: 0; z-index: 111; pointer-events: none; background: rgb(0 0 0 / var(--os-shade, 0)); }
+.mango-desktop-mode > header, .mango-desktop-mode > .shell,
+.mango-desktop-mode #weatherDecor, .mango-desktop-mode #dock { display: none; }
+#mangoDesktop {
+  --wall: conic-gradient(from 18deg at 50% 50%, #bd7895, #f5cf7b 16%, #98bd85 34%, #7894b9 55%, #9068cd 75%, #a854d7 88%, #bd7895);
+  position: fixed; inset: 0; color: white;
+}
+#osWallpaper { position: absolute; inset: 0; background: var(--wall); }
+#osWallpaper[data-wall="Sunset"] { background: linear-gradient(125deg, #ac5c83, #e29571, #7d689e); }
+#osWallpaper[data-wall="Ocean"] { background: linear-gradient(135deg, #2a436d, #4a96ae, #82c4af); }
+#osWallpaper[data-wall="Midnight"] { background: radial-gradient(at 16% 8%, #514779, #182039 70%); }
+#osWallpaper[data-wall="Paper"] { background: linear-gradient(130deg, #d9caaa, #839e9b); }
+.os-top {
+  position: fixed; inset: 0 0 auto; z-index: 101; height: 32px; display: flex; align-items: center;
+  gap: 4px; padding: 0 10px; background: #35244350; backdrop-filter: blur(16px);
+  font-size: 13px; text-shadow: 0 1px 3px #0007;
+}
+.os-top button, .os-top a {
+  border: 0; background: transparent; border-radius: 5px; color: white; padding: 4px 8px;
+  text-decoration: none; line-height: 1.1; font-weight: 600; font-size: inherit; text-shadow: inherit;
+}
+.os-top :is(a,button):hover { background: #fff3; }
+#osActive { margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#osActive::before { content: "— "; opacity: .65; }
+#osTime { font-variant-numeric: tabular-nums; }
+#osSearch { rotate: -45deg; font-size: 20px; }
+#osIcons {
+  position: absolute; inset: 32px 0 80px; padding: 22px 16px 12px;
+  display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 92px);
+  grid-auto-columns: 88px; justify-content: start; align-content: start; gap: 10px 8px;
+  overflow: auto; scrollbar-width: thin;
+}
+.dock-hidden #osIcons { bottom: 4px; }
+#osWeather { position: absolute; top: 40px; right: 12px; background: transparent; border: 0; padding: 4px; text-align: right; color: white; text-shadow: 0 2px 5px #282336; }
+#osWeather strong, #osWeather span { display: block; }
+#osWeather strong { font-size: 34px; }
+#osWeather span { font-size: 12px; }
+@media (min-width: 641px) { #osIcons { right: 144px; } }
+@media (max-width: 640px) { #osWeather { display: none; } }
+.os-icon, .os-picker-app, .os-dock-icon {
+  background: transparent; color: inherit; border: 0; text-decoration: none; font: inherit; cursor: pointer;
+}
+.os-icon, .os-launchpad .os-picker-app {
+  display: flex; align-items: center; flex-direction: column; justify-content: flex-start;
+  gap: 6px; padding: 3px 2px; border-radius: 12px; text-align: center;
+}
+.os-icon:hover, .os-launchpad .os-picker-app:hover { background: #fff2; text-decoration: none; }
+.os-glyph {
+  flex: none; display: grid; place-items: center; height: 60px; width: 60px;
+  border-radius: 14px; font-size: 28px; line-height: 1; color: white;
+  background: linear-gradient(170deg, hsl(var(--hue) 75% 76%), hsl(var(--hue) 63% 44%) 76%, hsl(var(--hue) 60% 35%));
+  box-shadow: inset 0 1px 0 #fff8, 0 4px 9px #27243855;
+}
+.os-caption { font-size: 12px; line-height: 1.2; overflow-wrap: anywhere; }
+.os-icon .os-caption { text-shadow: 0 1px 3px #000, 0 1px 5px #000a; }
+#osDock {
+  position: fixed; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  z-index: 100; display: flex; align-items: center; gap: 6px; padding: 7px 9px;
+  max-width: calc(100vw - 18px); overflow-x: auto; scrollbar-width: thin; border-radius: 23px;
+  background: linear-gradient(#ffffff33, #1e223d80); backdrop-filter: blur(22px);
+  border: 1px solid #ffffff44; box-shadow: inset 0 1px 0 #fff6, 0 9px 22px #10132366;
+}
+#osDockApps { display: flex; gap: 6px; }
+#osDock button, #osDock a {
+  position: relative; flex: none; display: grid; place-items: center; padding: 0;
+  width: 52px; height: 55px; border: 0; background: transparent; color: white; text-decoration: none;
+}
+#osDock .os-glyph, #osDock #osShowDesktop, #osDock #osLaunchpad { width: 52px; height: 52px; border-radius: 13px; }
+#osDock #osShowDesktop, #osDock #osLaunchpad {
+  color: white; font-size: 30px; background: linear-gradient(#666577,#333341);
+  box-shadow: inset 0 1px 0 #fff6, 0 3px 7px #2224;
+}
+#osDock .os-caption { display: none; }
+#osDock .running::after { content: ""; position: absolute; width: 5px; height: 3px; bottom: -2px; border-radius: 3px; background: #e4e3ec; }
+#osDock .current::after { width: 11px; background: white; }
+#osDock :is(a,button):hover { transform: translateY(-2px); }
+.mango-desktop-mode .window { border-radius: 13px; box-shadow: 0 14px 40px #15112770; }
+.mango-desktop-mode .window > header {
+  position: relative; display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; height: 38px;
+  padding: 0 13px; background: color-mix(in srgb, var(--panel), #241829 35%);
+}
+.mango-desktop-mode .window > header strong {
+  position: absolute; inset-inline: 84px; pointer-events: none; text-align: center; font-size: 13px;
+}
+.mango-desktop-mode .window > header button {
+  padding: 0; width: 15px; height: 15px; border-radius: 50%; border: 0; color: transparent;
+  font-size: 11px; line-height: 1; font-weight: 800;
+}
+.mango-desktop-mode .window > header [title="Close"] { order: -3; background: #ff635b; }
+.mango-desktop-mode .window > header [title="Minimize"] { order: -2; background: #f8c34a; }
+.mango-desktop-mode .window > header [title="Zoom"] { order: -1; background: #66cb5c; }
+.mango-desktop-mode .window > header:hover button, .mango-desktop-mode .window > header button:focus-visible { color: #292434; }
+.os-panel {
+  box-sizing: border-box; width: min(620px, calc(100vw - 24px)); max-height: 74dvh;
+  padding: 16px; border: 1px solid #ffffff38; border-radius: 18px; color: var(--text);
+  background: color-mix(in srgb, var(--panel) 89%, transparent); backdrop-filter: blur(24px);
+  box-shadow: 0 20px 58px #15112575;
+}
+.os-panel::backdrop { background: #15122238; }
+.os-panel h2 { font-size: 20px; margin: 0 0 10px; }
+.os-panel button, .os-panel select, .os-panel input { font-size: 14px; }
+.os-picker-bar { display: flex; gap: 8px; margin-bottom: 10px; }
+.os-picker-bar input { flex: 1; }
+.os-results { overflow: auto; max-height: 53dvh; padding: 4px; }
+.os-search { margin: 16dvh auto auto; padding: 10px; }
+.os-search .os-picker-app {
+  width: 100%; display: grid; grid-template-columns: 36px 1fr; gap: 0 10px; align-items: center;
+  text-align: left; border-radius: 7px; padding: 5px 8px;
+}
+.os-search .os-glyph { grid-row: span 2; width: 34px; height: 34px; border-radius: 9px; font-size: 18px; }
+.os-search .os-caption { font-size: 14px; }
+.os-search small { color: var(--muted); }
+.os-search .os-picker-app:is(:hover,:focus-visible), .os-search .os-picker-app:only-child:focus { background: var(--card); }
+.os-launchpad { width: min(850px, calc(100vw - 24px)); }
+.os-launchpad .os-results { display: grid; grid-template-columns: repeat(auto-fill,minmax(100px,1fr)); gap: 10px; }
+.os-launchpad .os-result { position: relative; }
+.os-launchpad .os-picker-app { width: 100%; min-height: 98px; }
+.os-launchpad .os-pin { position: absolute; top: 0; right: 0; border: 0; padding: 3px; font-size: 15px; }
+.os-controls { margin: 38px 8px auto auto; width: min(330px, calc(100vw - 16px)); }
+.os-controls .row { display: flex; align-items: center; justify-content: space-between; }
+.os-controls label { display: grid; grid-template-columns: 1fr 2fr; align-items: center; gap: 8px; margin: 10px 0; }
+.os-controls form a { margin-left: 12px; font-size: 12px; }
+.os-control-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#osWelcome {
+  width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
+  border: 0; color: white; background: #352b4859; backdrop-filter: blur(30px);
+}
+.os-welcome-content { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+#osWelcomeTime { font-size: clamp(64px, 11vw, 120px); font-weight: 700; letter-spacing: -.06em; line-height: 1; }
+.os-welcome-fruit { margin-top: 24px; font-size: 54px; }
+#osWelcome h1 { font-size: 22px; margin: 0 0 10px; }
+#osWelcome button, #osWelcome a { width: min(260px, 90vw); text-align: center; font-size: 15px; }
+#osWelcome a { color: white; padding: 10px; text-shadow: 0 1px 3px #000; }
+.os-calculator { height: 100%; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1.3fr repeat(5, 1fr); gap: 1px; }
+.os-calculator output { grid-column: span 4; text-align: right; padding: 8px 16px; font-size: clamp(26px,6vw,52px); overflow: auto; }
+.os-calculator button { border-radius: 0; font-size: 22px; padding: 3px; }
+.os-calculator .operation { background: #a2610a; color: white; }
+.os-calculator .wide { grid-column: span 2; }
+@media (max-width: 640px) {
+  .os-top { padding: 0 4px; gap: 0; }
+  .os-top button, .os-top a { padding-inline: 6px; }
+  #osDate { display: none; }
+  #osIcons { grid-auto-flow: row; grid-template-columns: repeat(auto-fill,minmax(74px,1fr)); grid-template-rows: none; grid-auto-rows: minmax(84px,auto); gap: 8px 3px; padding: 14px 8px; }
+  #osDock { gap: 4px; padding: 5px; border-radius: 16px; }
+  #osDockApps { gap: 4px; }
+  #osDock :is(a,button), #osDock .os-glyph, #osDock #osShowDesktop, #osDock #osLaunchpad { width: 40px; height: 40px; }
+  .os-glyph { width: 52px; height: 52px; font-size: 24px; }
+  .os-picker-bar { flex-wrap: wrap; }
+  .os-picker-bar input { min-width: 130px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mango-desktop-mode * { animation: none !important; transition: none !important; }
+}
