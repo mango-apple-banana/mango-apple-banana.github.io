@@ -19,11 +19,11 @@
     "os-clock", "calendar", "os-camera", "terminal2", "hub-account", "os-style", "os-app-links",
     "hub-updates", "os-browser", "os-drive", "os-writer", "files2"];
   const dockPins = ["os-browser", "hub-friends", "hub-alerts", "hub-account", "game-library", "files2", "os-shell-settings"];
-  const walls = ["Mango Grove", "Aurora", "Sunset", "Ocean", "Midnight", "Paper"];
+  const walls = ["Mango, Apple & Banana", "Mango Grove", "Aurora", "Sunset", "Ocean", "Midnight", "Paper"];
   const catalog = () => [...M.apps, ...hub];
   const lookup = id => M.apps.find(entry => entry.id === id) || hub.find(entry => entry.id === id);
   const label = entry => labels[entry.id] || entry.title;
-  const system = () => ({wall: "Mango Grove", pinned: defaults, desktopNames: ["Main", "Play", "Create", "Study"], ...get("os-shell-settings", {})});
+  const system = () => ({wall: walls[0], pinned: defaults, desktopNames: ["Main", "Play", "Create", "Study"], ...get("os-shell-settings", {})});
   const update = settings => set("os-shell-settings", settings);
   let mode = false;
   let panelKind = "";
