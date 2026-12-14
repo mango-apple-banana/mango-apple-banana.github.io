@@ -146,7 +146,11 @@
       button.classList.toggle("current", task?.focused && !task.minimized);
       return button;
     });
-    $("osDockApps").replaceChildren(...buttons);
+    const proxyShortcut = document.createElement("a");
+    proxyShortcut.className = "os-proxy-shortcut";
+    proxyShortcut.href = "https://newly-struck-tried-independence.trycloudflare.com/";
+    proxyShortcut.setAttribute("aria-label", "Open proxy");
+    $("osDockApps").replaceChildren(...buttons, proxyShortcut);
     setDockVisibility();
   }
 
