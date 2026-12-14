@@ -335,7 +335,13 @@ label input,label select{width:100%}
   <a class="mango-workspace-link" href="./mango-lab.html#desktop">🥭 Mango OS</a>
   <details id="mangoMore"><summary>More ▾</summary><div id="mangoMoreMenu"></div></details>
   <button id="accountButton" class="primary" disabled>Connecting…</button>
+  <span id="mangoHomeProxySlot"></span>
 </header>
+<style>
+  #mangoHomeProxySlot a { display: block; width: 36px; height: 36px; }
+  #mangoHomeProxySlot a:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+</style>
+<script defer src="./mango-os-shell.js"></script>
 
 <dialog id="mangoNotifyDialog" aria-labelledby="mangoNotifyHeading">
   <button id="mangoNotifyClose" class="close" aria-label="Close notifications">✕</button>
