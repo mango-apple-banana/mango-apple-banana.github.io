@@ -154,6 +154,7 @@ body.mango-desktop-mode::after { content: ""; position: fixed; inset: 0; z-index
   width: 52px; height: 55px; border: 0; background: transparent; color: white; text-decoration: none;
 }
 #osDock .os-glyph, #osDock #osShowDesktop, #osDock #osLaunchpad { width: 52px; height: 52px; border-radius: 13px; }
+#osDock .os-proxy-shortcut:focus-visible { outline: 2px solid #fff; outline-offset: -4px; border-radius: 13px; }
 #osDock #osShowDesktop, #osDock #osLaunchpad {
   color: white; font-size: 30px; background: linear-gradient(#666577,#333341);
   box-shadow: inset 0 1px 0 #fff6, 0 3px 7px #2224;
