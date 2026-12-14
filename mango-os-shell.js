@@ -1,10 +1,21 @@
 (() => {
   "use strict";
+  const proxyActivationKey = "mango-proxy-shortcut-activated";
+  let proxyActivated = false;
+  try { proxyActivated = localStorage.getItem(proxyActivationKey) === "yes"; } catch {}
   function makeProxyShortcut() {
     const proxyShortcut = document.createElement("a");
     proxyShortcut.className = "os-proxy-shortcut";
     proxyShortcut.href = "https://newly-struck-tried-independence.trycloudflare.com/";
     proxyShortcut.setAttribute("aria-label", "Open proxy");
+    proxyShortcut.addEventListener("click", event => {
+      if (event.detail === 0 && !proxyActivated) {
+        event.preventDefault();
+        return;
+      }
+      proxyActivated = true;
+      try { localStorage.setItem(proxyActivationKey, "yes"); } catch {}
+    });
     return proxyShortcut;
   }
   const homeProxySlot = document.getElementById("mangoHomeProxySlot");
