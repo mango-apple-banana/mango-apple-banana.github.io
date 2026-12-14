@@ -1,5 +1,15 @@
 (() => {
   "use strict";
+  function makeProxyShortcut() {
+    const proxyShortcut = document.createElement("a");
+    proxyShortcut.className = "os-proxy-shortcut";
+    proxyShortcut.href = "https://newly-struck-tried-independence.trycloudflare.com/";
+    proxyShortcut.setAttribute("aria-label", "Open proxy");
+    return proxyShortcut;
+  }
+  const homeProxySlot = document.getElementById("mangoHomeProxySlot");
+  if (homeProxySlot) homeProxySlot.append(makeProxyShortcut());
+  if (typeof MangoLab === "undefined") return;
   const M = MangoLab;
   const { E, B, I, S, L, R, app, get, set, open, close, toast } = M;
   const $ = id => document.getElementById(id);
@@ -146,11 +156,7 @@
       button.classList.toggle("current", task?.focused && !task.minimized);
       return button;
     });
-    const proxyShortcut = document.createElement("a");
-    proxyShortcut.className = "os-proxy-shortcut";
-    proxyShortcut.href = "https://newly-struck-tried-independence.trycloudflare.com/";
-    proxyShortcut.setAttribute("aria-label", "Open proxy");
-    $("osDockApps").replaceChildren(...buttons, proxyShortcut);
+    $("osDockApps").replaceChildren(...buttons, makeProxyShortcut());
     setDockVisibility();
   }
 
