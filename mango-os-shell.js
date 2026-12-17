@@ -6,7 +6,7 @@
   function makeProxyShortcut() {
     const proxyShortcut = document.createElement("a");
     proxyShortcut.className = "os-proxy-shortcut";
-    proxyShortcut.href = "https://newly-struck-tried-independence.trycloudflare.com/";
+    proxyShortcut.href = "https://adjustments-eagles-remains-slip.trycloudflare.com";
     proxyShortcut.setAttribute("aria-label", "Open proxy");
     proxyShortcut.addEventListener("click", event => {
       if (event.detail === 0 && !proxyActivated) {
